@@ -65,6 +65,10 @@ const ClassSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  classImage: {
+    type: String,
+    default: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=300&fit=crop'
+  },
   status: {
     type: String,
     enum: ['active', 'cancelled', 'completed'],

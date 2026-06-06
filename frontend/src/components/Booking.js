@@ -1,36 +1,94 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Container, Paper, Box, Typography, Button, TextField, Alert } from '@mui/material';
+import {
+  Container,
+  Paper,
+  Box,
+  Typography,
+  Button,
+  TextField,
+  Alert,
+  CircularProgress,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Select,
+} from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from 'dayjs';
 
 const Booking = () => {
   const { trainerId } = useParams();
-  const [form, setForm] = useState({ date: '', time: '', price: 50 });
+  const [form, setForm] = useState({ date: '', time: '', duration: 60, notes: '' });
+  const [availableSlots, setAvailableSlots] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingSlots, setLoadingSlots] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const onChange = e => setForm({ ...form, [e.target.name]: e.target.value });
+  const fetchAvailableSlots = useCallback(async () => {
+    if (!form.date || !trainerId) return;
 
-  const onSubmit = async e => {
+    setLoadingSlots(true);
+    setError('');
+    try {
+      const response = await axios.get(
+        `http://localhost:5000/api/bookings/availability/${trainerId}/${form.date}?duration=${form.duration}`
+      );
+      setAvailableSlots(response.data.availableSlots || []);
+      setForm((prev) => ({ ...prev, time: '' }));
+    } catch (err) {
+      setAvailableSlots([]);
+      setError(err.response?.data?.msg || 'Unable to load available times');
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [form.date, form.duration, trainerId]);
+
+  useEffect(() => {
+    fetchAvailableSlots();
+  }, [fetchAvailableSlots]);
+
+  const onChange = (e) => {
+    const { name, value } = e.target;
+    setForm((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'duration' ? { time: '' } : {}),
+    }));
+  };
+
+  const onSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-    
+
     const token = localStorage.getItem('token');
     try {
-      const res = await axios.post('http://localhost:5000/api/bookings', { ...form, trainer: trainerId }, {
-        headers: { 'x-auth-token': token }
-      });
-      // Then pay
-      await axios.post('http://localhost:5000/api/payments', { bookingId: res.data._id }, {
-        headers: { 'x-auth-token': token }
-      });
+      const res = await axios.post(
+        'http://localhost:5000/api/bookings',
+        {
+          trainerId,
+          date: form.date,
+          time: form.time,
+          duration: parseInt(form.duration, 10),
+          notes: form.notes,
+        },
+        {
+          headers: { 'x-auth-token': token },
+        }
+      );
+
+      await axios.post(
+        'http://localhost:5000/api/payments',
+        { bookingId: res.data._id },
+        {
+          headers: { 'x-auth-token': token },
+        }
+      );
       navigate('/client-dashboard');
     } catch (err) {
       setError('Booking failed: ' + (err.response?.data?.msg || err.message));
@@ -55,49 +113,87 @@ const Booking = () => {
               value={form.date ? dayjs(form.date) : null}
               onChange={(newDate) => {
                 if (newDate) {
-                  setForm({ ...form, date: newDate.format('YYYY-MM-DD') });
+                  setForm((prev) => ({ ...prev, date: newDate.format('YYYY-MM-DD'), time: '' }));
                 }
               }}
               minDate={dayjs()}
               slotProps={{
                 textField: {
                   fullWidth: true,
-                  required: true
-                }
+                  required: true,
+                },
               }}
             />
 
-            <TimePicker
-              label="Select Time"
-              value={form.time ? dayjs(`2024-01-01 ${form.time}`) : null}
-              onChange={(newTime) => {
-                if (newTime) {
-                  setForm({ ...form, time: newTime.format('HH:mm') });
-                }
+            <FormControl fullWidth>
+              <InputLabel>Duration</InputLabel>
+              <Select
+                name="duration"
+                value={form.duration}
+                label="Duration"
+                onChange={onChange}
+              >
+                <MenuItem value={30}>30 minutes</MenuItem>
+                <MenuItem value={45}>45 minutes</MenuItem>
+                <MenuItem value={60}>1 hour</MenuItem>
+              </Select>
+            </FormControl>
+
+            <Button
+              type="button"
+              variant="outlined"
+              onClick={fetchAvailableSlots}
+              disabled={!form.date || loadingSlots}
+              sx={{
+                borderColor: '#e53935',
+                color: '#e53935',
+                fontWeight: 700,
+                py: 1.2,
+                borderRadius: 2,
+                '&:hover': { borderColor: '#b71c1c', bgcolor: '#fff5f5' },
               }}
-              slotProps={{
-                textField: {
-                  fullWidth: true,
-                  required: true
-                }
-              }}
-            />
+            >
+              {loadingSlots ? <CircularProgress size={20} sx={{ mr: 1 }} /> : null}
+              {loadingSlots ? 'Loading times...' : 'Load available times'}
+            </Button>
+
+            <FormControl fullWidth required>
+              <InputLabel>Select Time</InputLabel>
+              <Select
+                name="time"
+                value={form.time}
+                label="Select Time"
+                onChange={onChange}
+                disabled={!form.date || loadingSlots || !availableSlots.length}
+              >
+                {availableSlots.map((slot) => (
+                  <MenuItem key={slot} value={slot}>
+                    {slot}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            {!loadingSlots && form.date && !availableSlots.length && (
+              <Alert severity="warning">
+                No available slots for this date and duration.
+              </Alert>
+            )}
 
             <TextField
-              type="number"
-              label="Price"
-              name="price"
-              value={form.price}
+              label="Notes (optional)"
+              name="notes"
+              value={form.notes}
               onChange={onChange}
-              required
+              multiline
+              rows={3}
               fullWidth
-              InputProps={{ min: 0 }}
             />
 
             <Button
               type="submit"
               variant="contained"
-              disabled={loading || !form.date || !form.time}
+              disabled={loading || !form.date || !form.time || !availableSlots.length}
               sx={{
                 backgroundColor: '#e53935',
                 color: '#fff',
@@ -105,7 +201,7 @@ const Booking = () => {
                 py: 1.5,
                 borderRadius: 2,
                 mt: 2,
-                '&:hover': { backgroundColor: '#b71c1c' }
+                '&:hover': { backgroundColor: '#b71c1c' },
               }}
             >
               {loading ? 'Booking...' : 'Book and Pay'}

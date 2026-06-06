@@ -90,7 +90,7 @@ const ChatListPage = () => {
               return (
                 <Box
                   key={chat._id}
-                  onClick={() => navigate(`/chat/${chat._id}`)}
+                  onClick={() => navigate(`/messages/${chat._id}`)}
                   sx={{
                     display: 'flex', alignItems: 'center', gap: 2, px: 2, py: 2, cursor: 'pointer',
                     bgcolor: '#fff', borderBottom: '1px solid #eee', boxShadow: '0 2px 8px rgba(0,0,0,0.03)',

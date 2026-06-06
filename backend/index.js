@@ -17,11 +17,14 @@ const io = socketIo(server, {
 });
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/letstrain').then(() => console.log('MongoDB connected'))
   .catch(err => console.log(err));
+
+// Make io available to routes
+app.set('io', io);
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));
@@ -32,10 +35,20 @@ app.use('/api/payments', require('./routes/payments'));
 app.use('/api/chats', require('./routes/chats'));
 app.use('/api/progress', require('./routes/progress'));
 app.use('/api/classes', require('./routes/classes'));
+app.use('/api/admin', require('./routes/admin'));
+
+// Make io instance available to routes
+app.set('io', io);
 
 // Socket.io for chat
 io.on('connection', (socket) => {
   console.log('User connected:', socket.id);
+
+  // Join user to their personal notification room
+  socket.on('joinUserRoom', ({ userId }) => {
+    socket.join(`user_${userId}`);
+    console.log(`User ${userId} joined their notification room`);
+  });
 
   socket.on('joinChat', ({ chatId }) => {
     socket.join(chatId);

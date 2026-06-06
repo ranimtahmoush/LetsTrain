@@ -109,6 +109,17 @@ const DirectChat = () => {
 
   useEffect(() => {
     const token = localStorage.getItem('token');
+    
+    // Check for token first
+    if (!token) {
+      console.error('No token found. User must log in to access chat.');
+      setChatUser(null);
+      setLoading(false);
+      alert('You must log in to access chat. Please log in first.');
+      navigate('/login');
+      return;
+    }
+
     const fetchChat = async () => {
       try {
         console.log('=== FETCH CHAT ===');
@@ -154,6 +165,13 @@ const DirectChat = () => {
         console.error('Error data:', err.response?.data);
         console.error('Error message:', err.message);
         console.error('Full error:', err);
+        
+        if (err.response?.status === 401) {
+          alert('Your session has expired. Please log in again.');
+          localStorage.removeItem('token');
+          navigate('/login');
+        }
+        
         setMessages([]);
         setChatUser(null);
       } finally {

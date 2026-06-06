@@ -16,12 +16,19 @@ import {
   List,
   ListItem,
   ListItemText,
-  Chip
+  Chip,
+  ButtonBase,
+  Alert,
+  Snackbar
 } from '@mui/material';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MessageIcon from '@mui/icons-material/Message';
 import Avatar from '@mui/material/Avatar';
+import TrainerIcon from '@mui/icons-material/Person';
+import ClassesIcon from '@mui/icons-material/Groups';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import TargetIcon from '@mui/icons-material/Flag';
 
 const ClientDashboard = () => {
   const [goals, setGoals] = useState([]);
@@ -32,8 +39,10 @@ const ClientDashboard = () => {
   const [metricsCount, setMetricsCount] = useState(0);
   const [photosCount, setPhotosCount] = useState(0);
   const [user, setUser] = useState(null);
-  const navigate = useNavigate();
   const [form, setForm] = useState({ title: '', description: '', weightLoss: '', duration: '', sessionsPerWeek: '' });
+  const [successMessage, setSuccessMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+  const navigate = useNavigate();
   
   const suggestedGoals = [
     'Weight Loss',
@@ -105,19 +114,38 @@ const ClientDashboard = () => {
 
   const onSubmit = async e => {
     e.preventDefault();
+    
+    if (!form.title.trim()) {
+      setErrorMessage('Please enter a goal title');
+      return;
+    }
+
     try {
       const token = localStorage.getItem('token');
-      await axios.post('http://localhost:5000/api/clients/goals', form, {
+      
+      if (!token) {
+        setErrorMessage('Session expired. Please login again.');
+        navigate('/login');
+        return;
+      }
+
+      const newGoal = await axios.post('http://localhost:5000/api/clients/goals', form, {
         headers: { 'x-auth-token': token }
       });
-      // Refresh goals
-      const res = await axios.get('http://localhost:5000/api/clients/goals', {
-        headers: { 'x-auth-token': token }
-      });
-      setGoals(res.data);
+      
+      // Add the new goal to the list immediately
+      setGoals([...goals, newGoal.data]);
+      
+      // Reset form
       setForm({ title: '', description: '', weightLoss: '', duration: '', sessionsPerWeek: '' });
+      
+      // Show success message
+      setSuccessMessage(`Goal "${newGoal.data.title}" created successfully!`);
+      setTimeout(() => setSuccessMessage(''), 4000);
     } catch (err) {
       console.error('Error posting goal:', err);
+      setErrorMessage(err.response?.data?.msg || 'Failed to create goal. Please try again.');
+      setTimeout(() => setErrorMessage(''), 4000);
     }
   };
 
@@ -142,76 +170,289 @@ const ClientDashboard = () => {
   };
 
   const openChat = (chatId) => {
-    navigate(`/chat/${chatId}`);
+    navigate(`/messages/${chatId}`);
   };
 
   return (
-    <Box sx={{ mb: 4 }}>
-      <AppBar position="static" sx={{ mb: 4 }}>
-        <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>Client Dashboard</Typography>
-          <Button color="inherit" onClick={() => navigate('/classes-list')}>Group Classes</Button>
-          <Button color="inherit" onClick={() => navigate('/trainers')}>Find Trainers</Button>
-          <Button color="inherit" onClick={() => navigate('/fitness-tracker')} startIcon={<FitnessCenterIcon />}>
-            Fitness Tracker
-          </Button>
-          <Button color="inherit" onClick={handleLogout} startIcon={<LogoutIcon />}>
+    <Box sx={{ mb: 4, minHeight: '100vh', backgroundColor: '#fafafa' }}>
+      <AppBar position="static" sx={{ 
+        background: 'linear-gradient(135deg, #e53935 0%, #d32f2f 100%)',
+        boxShadow: '0 4px 20px rgba(229, 57, 53, 0.3)',
+        mb: 0
+      }}>
+        <Toolbar sx={{ py: 2 }}>
+          <FitnessCenterIcon sx={{ fontSize: 32, mr: 1.5 }} />
+          <Typography variant="h5" sx={{ flexGrow: 1, fontWeight: 'bold', letterSpacing: 0.5 }}>
+            Client Dashboard
+          </Typography>
+          <Button 
+            color="inherit" 
+            onClick={handleLogout} 
+            startIcon={<LogoutIcon />}
+            sx={{ 
+              fontWeight: 'bold',
+              '&:hover': { backgroundColor: 'rgba(255,255,255,0.15)' }
+            }}
+          >
             Logout
           </Button>
         </Toolbar>
       </AppBar>
 
+      {/* Navigation Cards */}
+      <Box sx={{ 
+        background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+        py: 3,
+        mb: 3,
+        borderBottom: '2px solid #ffcccc'
+      }}>
+        <Container maxWidth="lg">
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6} md={3}>
+              <ButtonBase
+                component={Box}
+                onClick={() => navigate('/classes')}
+                sx={{ 
+                  width: '100%',
+                  textAlign: 'center'
+                }}
+              >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    width: '100%',
+                    py: 2.5,
+                    px: 2,
+                    backgroundColor: '#fff',
+                    border: '2px solid #ffcccc',
+                    borderRadius: 3,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    '&:hover': {
+                      borderColor: '#e53935',
+                      backgroundColor: '#fff0f0',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)'
+                    }
+                  }}
+                >
+                  <ClassesIcon sx={{ fontSize: 32, color: '#e53935', mb: 1 }} />
+                  <Typography sx={{ fontWeight: 'bold', color: '#333', fontSize: 15 }}>
+                    Group Classes
+                  </Typography>
+                </Paper>
+              </ButtonBase>
+            </Grid>
+
+            <Grid item xs={12} sm={6} md={3}>
+              <ButtonBase
+                component={Box}
+                onClick={() => navigate('/trainers')}
+                sx={{ 
+                  width: '100%',
+                  textAlign: 'center'
+                }}
+              >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    width: '100%',
+                    py: 2.5,
+                    px: 2,
+                    backgroundColor: '#fff',
+                    border: '2px solid #ffcccc',
+                    borderRadius: 3,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    '&:hover': {
+                      borderColor: '#e53935',
+                      backgroundColor: '#fff0f0',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)'
+                    }
+                  }}
+                >
+                  <TrainerIcon sx={{ fontSize: 32, color: '#e53935', mb: 1 }} />
+                  <Typography sx={{ fontWeight: 'bold', color: '#333', fontSize: 15 }}>
+                    Find Trainers
+                  </Typography>
+                </Paper>
+              </ButtonBase>
+            </Grid>
+
+            <Grid item xs={12} sm={6} md={3}>
+              <ButtonBase
+                component={Box}
+                onClick={() => navigate('/fitness-tracker')}
+                sx={{ 
+                  width: '100%',
+                  textAlign: 'center'
+                }}
+              >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    width: '100%',
+                    py: 2.5,
+                    px: 2,
+                    backgroundColor: '#fff',
+                    border: '2px solid #ffcccc',
+                    borderRadius: 3,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    '&:hover': {
+                      borderColor: '#e53935',
+                      backgroundColor: '#fff0f0',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)'
+                    }
+                  }}
+                >
+                  <TrendingUpIcon sx={{ fontSize: 32, color: '#e53935', mb: 1 }} />
+                  <Typography sx={{ fontWeight: 'bold', color: '#333', fontSize: 15 }}>
+                    Fitness Tracker
+                  </Typography>
+                </Paper>
+              </ButtonBase>
+            </Grid>
+
+            <Grid item xs={12} sm={6} md={3}>
+              <ButtonBase
+                component={Box}
+                onClick={() => navigate('/chats')}
+                sx={{ 
+                  width: '100%',
+                  textAlign: 'center'
+                }}
+              >
+                <Paper
+                  elevation={0}
+                  sx={{
+                    width: '100%',
+                    py: 2.5,
+                    px: 2,
+                    backgroundColor: '#fff',
+                    border: '2px solid #ffcccc',
+                    borderRadius: 3,
+                    cursor: 'pointer',
+                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                    '&:hover': {
+                      borderColor: '#e53935',
+                      backgroundColor: '#fff0f0',
+                      transform: 'translateY(-2px)',
+                      boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)'
+                    }
+                  }}
+                >
+                  <MessageIcon sx={{ fontSize: 32, color: '#e53935', mb: 1 }} />
+                  <Typography sx={{ fontWeight: 'bold', color: '#333', fontSize: 15 }}>
+                    Messages
+                  </Typography>
+                </Paper>
+              </ButtonBase>
+            </Grid>
+          </Grid>
+        </Container>
+      </Box>
+
       <Container maxWidth="lg">
+        {/* Stats Overview */}
         <Grid container spacing={3} sx={{ mb: 4 }}>
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ textAlign: 'center' }}>
+            <Card sx={{ 
+              textAlign: 'center',
+              background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                borderColor: '#e53935',
+                boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)',
+                transform: 'translateY(-4px)'
+              }
+            }}>
               <CardContent>
-                <Typography color="textSecondary" gutterBottom>Total Workouts</Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold' }}>{workoutCount}</Typography>
+                <FitnessCenterIcon sx={{ fontSize: 36, color: '#e53935', mb: 1 }} />
+                <Typography color="textSecondary" gutterBottom sx={{ fontSize: 13 }}>Total Workouts</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#e53935' }}>{workoutCount}</Typography>
               </CardContent>
             </Card>
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ textAlign: 'center' }}>
+            <Card sx={{ 
+              textAlign: 'center',
+              background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                borderColor: '#e53935',
+                boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)',
+                transform: 'translateY(-4px)'
+              }
+            }}>
               <CardContent>
-                <Typography color="textSecondary" gutterBottom>Metrics Logged</Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold' }}>{metricsCount}</Typography>
+                <TrendingUpIcon sx={{ fontSize: 36, color: '#e53935', mb: 1 }} />
+                <Typography color="textSecondary" gutterBottom sx={{ fontSize: 13 }}>Metrics Logged</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#e53935' }}>{metricsCount}</Typography>
               </CardContent>
             </Card>
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ textAlign: 'center' }}>
+            <Card sx={{ 
+              textAlign: 'center',
+              background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                borderColor: '#e53935',
+                boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)',
+                transform: 'translateY(-4px)'
+              }
+            }}>
               <CardContent>
-                <Typography color="textSecondary" gutterBottom>Active Goals</Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold' }}>{goals.length}</Typography>
+                <TargetIcon sx={{ fontSize: 36, color: '#e53935', mb: 1 }} />
+                <Typography color="textSecondary" gutterBottom sx={{ fontSize: 13 }}>Active Goals</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#e53935' }}>{goals.length}</Typography>
               </CardContent>
             </Card>
           </Grid>
           <Grid item xs={12} sm={6} md={3}>
-            <Card sx={{ textAlign: 'center' }}>
+            <Card sx={{ 
+              textAlign: 'center',
+              background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              transition: 'all 0.3s ease',
+              '&:hover': {
+                borderColor: '#e53935',
+                boxShadow: '0 8px 24px rgba(229, 57, 53, 0.15)',
+                transform: 'translateY(-4px)'
+              }
+            }}>
               <CardContent>
-                <Typography color="textSecondary" gutterBottom>Trainer Sessions</Typography>
-                <Typography variant="h5" sx={{ fontWeight: 'bold' }}>{bookings.length}</Typography>
+                <TrainerIcon sx={{ fontSize: 36, color: '#e53935', mb: 1 }} />
+                <Typography color="textSecondary" gutterBottom sx={{ fontSize: 13 }}>Trainer Sessions</Typography>
+                <Typography variant="h4" sx={{ fontWeight: 'bold', color: '#e53935' }}>{bookings.length}</Typography>
               </CardContent>
             </Card>
           </Grid>
         </Grid>
 
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={() => navigate('/fitness-tracker')}
-          startIcon={<FitnessCenterIcon />}
-          sx={{ mb: 3 }}
-          size="large"
-        >
-          Go to Fitness Tracker
-        </Button>
-
-        <Grid container spacing={3}>
+        {/* Goals and Bookings Section */}
+        <Grid container spacing={3} sx={{ mb: 3 }}>
           <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>Set New Goal</Typography>
+            <Paper sx={{ 
+              p: 3,
+              background: '#fff',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              boxShadow: '0 4px 12px rgba(229, 57, 53, 0.08)'
+            }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#e53935', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <TargetIcon /> Set New Goal
+              </Typography>
               <Typography variant="body2" sx={{ mb: 2, color: '#666' }}>Suggested Goals:</Typography>
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 3 }}>
                 {suggestedGoals.map(goal => (
@@ -220,7 +461,16 @@ const ClientDashboard = () => {
                     label={goal}
                     onClick={() => selectGoalSuggestion(goal)}
                     variant={form.title === goal ? 'filled' : 'outlined'}
-                    color={form.title === goal ? 'primary' : 'default'}
+                    sx={{
+                      backgroundColor: form.title === goal ? '#e53935' : '#fff',
+                      color: form.title === goal ? '#fff' : '#333',
+                      borderColor: form.title === goal ? '#e53935' : '#ffcccc',
+                      fontWeight: 'bold',
+                      '&:hover': {
+                        borderColor: '#e53935',
+                        backgroundColor: form.title === goal ? '#d32f2f' : '#fff0f0'
+                      }
+                    }}
                   />
                 ))}
               </Box>
@@ -232,7 +482,13 @@ const ClientDashboard = () => {
                   onChange={onChange}
                   value={form.title}
                   required
-                  sx={{ mb: 2 }}
+                  sx={{ 
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                      '&:hover fieldset': { borderColor: '#e53935' },
+                      '&.Mui-focused fieldset': { borderColor: '#e53935' }
+                    }
+                  }}
                 />
                 <TextField
                   fullWidth
@@ -242,7 +498,13 @@ const ClientDashboard = () => {
                   value={form.description}
                   multiline
                   rows={3}
-                  sx={{ mb: 2 }}
+                  sx={{ 
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                      '&:hover fieldset': { borderColor: '#e53935' },
+                      '&.Mui-focused fieldset': { borderColor: '#e53935' }
+                    }
+                  }}
                 />
                 <TextField
                   fullWidth
@@ -251,7 +513,13 @@ const ClientDashboard = () => {
                   placeholder="Weight Loss Goal (kg)"
                   onChange={onChange}
                   value={form.weightLoss}
-                  sx={{ mb: 2 }}
+                  sx={{ 
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                      '&:hover fieldset': { borderColor: '#e53935' },
+                      '&.Mui-focused fieldset': { borderColor: '#e53935' }
+                    }
+                  }}
                 />
                 <TextField
                   fullWidth
@@ -260,7 +528,13 @@ const ClientDashboard = () => {
                   placeholder="Duration (weeks)"
                   onChange={onChange}
                   value={form.duration}
-                  sx={{ mb: 2 }}
+                  sx={{ 
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                      '&:hover fieldset': { borderColor: '#e53935' },
+                      '&.Mui-focused fieldset': { borderColor: '#e53935' }
+                    }
+                  }}
                 />
                 <TextField
                   fullWidth
@@ -269,8 +543,21 @@ const ClientDashboard = () => {
                   placeholder="Sessions per week"
                   onChange={onChange}
                   value={form.sessionsPerWeek}
+                  sx={{ 
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                      '&:hover fieldset': { borderColor: '#e53935' },
+                      '&.Mui-focused fieldset': { borderColor: '#e53935' }
+                    }
+                  }}
                 />
-                <Button type="submit" variant="contained" fullWidth sx={{ mt: 2 }}>
+                <Button type="submit" variant="contained" fullWidth sx={{ 
+                  backgroundColor: '#e53935',
+                  fontWeight: 'bold',
+                  py: 1.2,
+                  borderRadius: 1.5,
+                  '&:hover': { backgroundColor: '#d32f2f' }
+                }}>
                   Set Goal
                 </Button>
               </form>
@@ -278,15 +565,24 @@ const ClientDashboard = () => {
           </Grid>
 
           <Grid item xs={12} md={6}>
-            <Paper sx={{ p: 3 }}>
-              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>Your Goals</Typography>
+            <Paper sx={{ 
+              p: 3,
+              background: '#fff',
+              border: '2px solid #ffcccc',
+              borderRadius: 2,
+              boxShadow: '0 4px 12px rgba(229, 57, 53, 0.08)'
+            }}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#e53935', display: 'flex', alignItems: 'center', gap: 1 }}>
+                <TargetIcon /> Your Goals
+              </Typography>
               <List>
                 {goals.length > 0 ? (
                   goals.map(goal => (
-                    <ListItem key={goal._id}>
+                    <ListItem key={goal._id} sx={{ py: 1 }}>
                       <ListItemText
                         primary={goal.title}
                         secondary={`${goal.description} - Duration: ${goal.duration} weeks`}
+                        primaryTypographyProps={{ sx: { fontWeight: 'bold', color: '#333' } }}
                       />
                     </ListItem>
                   ))
@@ -298,21 +594,33 @@ const ClientDashboard = () => {
           </Grid>
         </Grid>
 
-        <Paper sx={{ p: 3, mt: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>Your Bookings</Typography>
+        {/* Bookings Section */}
+        <Paper sx={{ 
+          p: 3,
+          background: '#fff',
+          border: '2px solid #ffcccc',
+          borderRadius: 2,
+          boxShadow: '0 4px 12px rgba(229, 57, 53, 0.08)',
+          mb: 3
+        }}>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#e53935', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <TrainerIcon /> Your Bookings
+          </Typography>
           <List>
             {bookings.length > 0 ? (
               bookings.map(booking => (
-                <ListItem key={booking._id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 1 }}>
+                <ListItem key={booking._id} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 1, borderBottom: '1px solid #eee' }}>
                   <ListItemText
                     primary={`Trainer: ${booking.trainer?.user?.name || 'Unknown'}`}
                     secondary={`Status: ${booking.status}`}
+                    primaryTypographyProps={{ sx: { fontWeight: 'bold' } }}
                   />
                   <Button
                     size="small"
                     variant="outlined"
                     component={Link}
-                    to={`/chat/${booking._id}`}
+                    to={`/messages/${booking._id}`}
+                    sx={{ borderColor: '#e53935', color: '#e53935', '&:hover': { backgroundColor: '#fff0f0' } }}
                   >
                     Chat
                   </Button>
@@ -324,8 +632,16 @@ const ClientDashboard = () => {
           </List>
         </Paper>
 
-        <Paper sx={{ p: 3, mt: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: 1 }}>
+        {/* Messages Section */}
+        <Paper sx={{ 
+          p: 3,
+          background: '#fff',
+          border: '2px solid #ffcccc',
+          borderRadius: 2,
+          boxShadow: '0 4px 12px rgba(229, 57, 53, 0.08)',
+          mb: 3
+        }}>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#e53935', display: 'flex', alignItems: 'center', gap: 1 }}>
             <MessageIcon /> Messages from Trainers
           </Typography>
           <List>
@@ -343,12 +659,12 @@ const ClientDashboard = () => {
                     borderBottom: '1px solid #eee',
                     '&:last-child': { borderBottom: 'none' },
                     cursor: 'pointer',
-                    '&:hover': { backgroundColor: '#f5f5f5', borderLeft: '4px solid #1976d2' },
+                    '&:hover': { backgroundColor: '#fff0f0', borderLeft: '4px solid #e53935' },
                     transition: 'all 0.2s'
                   }}
                 >
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0 }}>
-                    <Avatar sx={{ width: 40, height: 40 }}>
+                    <Avatar sx={{ width: 40, height: 40, backgroundColor: '#e53935' }}>
                       {chat.trainer?.name?.charAt(0).toUpperCase()}
                     </Avatar>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -370,8 +686,12 @@ const ClientDashboard = () => {
                   <Chip
                     label={formatDate(chatMessages[chat._id]?.createdAt || chat.createdAt)}
                     size="small"
-                    color="primary"
-                    variant="outlined"
+                    sx={{ 
+                      backgroundColor: '#ffe4e1',
+                      color: '#e53935',
+                      fontWeight: 'bold',
+                      border: '1px solid #ffcccc'
+                    }}
                   />
                 </ListItem>
               ))
@@ -383,8 +703,20 @@ const ClientDashboard = () => {
           </List>
         </Paper>
 
-        <Paper sx={{ p: 3, mt: 3 }}>
-          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>My Profile</Typography>
+        {/* Profile Section */}
+        <Paper sx={{ 
+          p: 3,
+          background: 'linear-gradient(135deg, #fff5f5 0%, #fff 100%)',
+          border: '2px solid #ffcccc',
+          borderRadius: 2,
+          boxShadow: '0 4px 12px rgba(229, 57, 53, 0.08)'
+        }}>
+          <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold', color: '#e53935', display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Avatar sx={{ backgroundColor: '#e53935', width: 32, height: 32, fontSize: 16 }}>
+              {user?.name?.charAt(0).toUpperCase()}
+            </Avatar>
+            My Profile
+          </Typography>
           {user && (
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
@@ -412,6 +744,29 @@ const ClientDashboard = () => {
           )}
         </Paper>
       </Container>
+
+      {/* Success and Error Snackbars */}
+      <Snackbar
+        open={!!successMessage}
+        autoHideDuration={4000}
+        onClose={() => setSuccessMessage('')}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <Alert onClose={() => setSuccessMessage('')} severity="success" sx={{ backgroundColor: '#4caf50', color: '#fff' }}>
+          {successMessage}
+        </Alert>
+      </Snackbar>
+
+      <Snackbar
+        open={!!errorMessage}
+        autoHideDuration={4000}
+        onClose={() => setErrorMessage('')}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <Alert onClose={() => setErrorMessage('')} severity="error" sx={{ backgroundColor: '#e53935', color: '#fff' }}>
+          {errorMessage}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { useNavigate } from 'react-router-dom';
 import {
   Dialog,
   DialogTitle,
@@ -27,6 +28,7 @@ import { useAuth } from './AuthContext';
 
 const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [error, setError] = useState('');
@@ -40,26 +42,15 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
     notes: ''
   });
 
-  const [availableSlots, setAvailableSlots] = useState([]);
   const [hourlySlots, setHourlySlots] = useState({});
 
-  // Fetch available slots when date changes
-  useEffect(() => {
-    if (formData.date && trainerUser) {
-      fetchAvailableSlots();
-      // Reset hour and time when date changes
-      setFormData(prev => ({ ...prev, hour: '', time: '' }));
-    }
-  }, [formData.date, trainerUser]);
-
-  const fetchAvailableSlots = async () => {
+  const fetchAvailableSlots = useCallback(async () => {
     setLoadingSlots(true);
     try {
       const response = await axios.get(
-        `http://localhost:5000/api/bookings/availability/${trainerUser._id}/${formData.date}`
+        `http://localhost:5000/api/bookings/availability/${trainerUser._id}/${formData.date}?duration=${formData.duration}`
       );
       const slots = response.data.availableSlots || [];
-      setAvailableSlots(slots);
       
       // Group slots by hour
       const grouped = {};
@@ -72,12 +63,19 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
     } catch (err) {
       console.error('Error fetching slots:', err);
       setError('Failed to fetch available slots');
-      setAvailableSlots([]);
       setHourlySlots({});
     } finally {
       setLoadingSlots(false);
     }
-  };
+  }, [formData.date, formData.duration, trainerUser]);
+
+  // Fetch available slots when date or duration changes
+  useEffect(() => {
+    if (formData.date && trainerUser) {
+      setFormData(prev => ({ ...prev, hour: '', time: '' }));
+      fetchAvailableSlots();
+    }
+  }, [formData.date, formData.duration, trainerUser, fetchAvailableSlots]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -87,14 +85,9 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
     }));
     
     // Reset time when hour changes
-    if (name === 'hour') {
+    if (name === 'hour' || name === 'duration') {
       setFormData(prev => ({ ...prev, time: '' }));
     }
-  };
-
-  const getTodayDate = () => {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
   };
 
   const calculatePrice = () => {
@@ -121,19 +114,19 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
       const token = localStorage.getItem('token');
       const bookingData = {
         trainerId: trainerUser._id,
-        date: new Date(formData.date).toISOString(),
+        date: formData.date,
         time: formData.time,
         duration: parseInt(formData.duration),
         notes: formData.notes
       };
 
-      const response = await axios.post(
+      await axios.post(
         'http://localhost:5000/api/bookings',
         bookingData,
         { headers: { 'x-auth-token': token } }
       );
 
-      setSuccess('Booking confirmed! Awaiting trainer confirmation.');
+      setSuccess('Booking request sent. It will be confirmed once the trainer accepts it.');
       setTimeout(() => {
         handleClose();
       }, 2000);
@@ -153,7 +146,6 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
       duration: 60,
       notes: ''
     });
-    setAvailableSlots([]);
     setHourlySlots({});
     setError('');
     setSuccess('');
@@ -161,6 +153,50 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
   };
 
   if (!trainer || !trainerUser) return null;
+
+  // Show login prompt if not authenticated
+  if (!user) {
+    return (
+      <LocalizationProvider dateAdapter={AdapterDayjs}>
+        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 4 } }}>
+          <DialogTitle sx={{ background: '#ffeaea', color: '#e53935', fontWeight: 700, fontSize: 20 }}>
+            Book a Session
+          </DialogTitle>
+          <DialogContent sx={{ pt: 3, textAlign: 'center' }}>
+            <Typography variant="h6" sx={{ mb: 2, fontWeight: 600 }}>
+              You must log in to book a session
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#666', mb: 3 }}>
+              Create an account or log in to start booking sessions with {trainerUser.name}
+            </Typography>
+          </DialogContent>
+          <DialogActions sx={{ p: 2, gap: 1 }}>
+            <Button onClick={onClose} sx={{ color: '#666' }}>Cancel</Button>
+            <Button
+              onClick={() => {
+                onClose();
+                navigate('/login');
+              }}
+              variant="contained"
+              sx={{ background: '#e53935', '&:hover': { background: '#c62828' } }}
+            >
+              Log In
+            </Button>
+            <Button
+              onClick={() => {
+                onClose();
+                navigate('/register');
+              }}
+              variant="outlined"
+              sx={{ borderColor: '#e53935', color: '#e53935' }}
+            >
+              Sign Up
+            </Button>
+          </DialogActions>
+        </Dialog>
+      </LocalizationProvider>
+    );
+  }
 
   // Get available hours
   const availableHours = Object.keys(hourlySlots).filter(hour => hourlySlots[hour].length > 0);
@@ -175,6 +211,11 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
         <DialogContent sx={{ pt: 3 }}>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {success && <Alert severity="success" sx={{ mb: 2 }}>{success}</Alert>}
+        {!success && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            Your booking will be sent to the trainer and stay pending until they accept it.
+          </Alert>
+        )}
 
         {/* Trainer Info Card */}
         <Paper elevation={0} sx={{ p: 2, mb: 3, background: '#f9f9f9', borderRadius: 2 }}>
@@ -365,7 +406,7 @@ const BookingModal = ({ open, onClose, trainer, trainerUser }) => {
           }}
         >
           {loading ? <CircularProgress size={20} sx={{ mr: 1 }} /> : null}
-          {loading ? 'Booking...' : 'Confirm Booking'}
+          {loading ? 'Sending request...' : 'Send Booking Request'}
         </Button>
       </DialogActions>
       </Dialog>

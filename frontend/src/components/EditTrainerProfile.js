@@ -15,7 +15,8 @@ import {
   CircularProgress,
   Alert,
   Select,
-  MenuItem
+  MenuItem,
+  Avatar
 } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import SaveIcon from '@mui/icons-material/Save';
@@ -29,6 +30,8 @@ const EditTrainerProfile = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [profilePictureFile, setProfilePictureFile] = useState(null);
+  const [profilePicturePreview, setProfilePicturePreview] = useState('');
   const [formData, setFormData] = useState({
     bio: '',
     specialties: [],
@@ -79,6 +82,7 @@ const EditTrainerProfile = () => {
             pricePerSession: trainerRes.data.pricePerSession || '',
             location: userRes.data.location || ''
           });
+          setProfilePicturePreview(trainerRes.data.profilePicture || userRes.data.profilePicture || '');
         } catch (trainerErr) {
           // If trainer profile doesn't exist, that's okay - we'll create one
           if (trainerErr.response?.status === 404) {
@@ -91,6 +95,7 @@ const EditTrainerProfile = () => {
               pricePerSession: '',
               location: userRes.data.location || ''
             });
+            setProfilePicturePreview(userRes.data.profilePicture || '');
             setError('');
           } else {
             throw trainerErr;
@@ -166,6 +171,25 @@ const EditTrainerProfile = () => {
     });
   };
 
+  const fileToDataUrl = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.readAsDataURL(file);
+  });
+
+  const handleProfilePictureUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setProfilePictureFile(file);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setProfilePicturePreview(dataUrl);
+    } catch (err) {
+      setError('Could not read profile image');
+    }
+  };
+
   const handleSaveProfile = async () => {
     setSaving(true);
     setError('');
@@ -174,6 +198,7 @@ const EditTrainerProfile = () => {
     try {
       const token = localStorage.getItem('token');
       const headers = { 'x-auth-token': token };
+      const profilePicture = profilePictureFile ? await fileToDataUrl(profilePictureFile) : profilePicturePreview;
 
       // Prepare profile data
       const profileData = {
@@ -181,7 +206,13 @@ const EditTrainerProfile = () => {
         specialties: formData.specialties,
         experience: parseInt(formData.experience) || 0,
         certificates: formData.certificates,
-        pricePerSession: parseFloat(formData.pricePerSession) || 0
+        pricePerSession: parseFloat(formData.pricePerSession) || 0,
+        profilePicture,
+        mapLocation: {
+          address: formData.location,
+          city: formData.location,
+          country: 'Lebanon'
+        }
       };
 
       // Create or update trainer profile
@@ -202,10 +233,10 @@ const EditTrainerProfile = () => {
       }
 
       // Update user location if it changed
-      if (formData.location !== user.location) {
+      if (formData.location !== user.location || profilePicture !== (user.profilePicture || '')) {
         await axios.put(
           'http://localhost:5000/api/auth/me',
-          { location: formData.location },
+          { location: formData.location, profilePicture },
           { headers }
         );
       }
@@ -267,6 +298,27 @@ const EditTrainerProfile = () => {
                 onChange={handleInputChange}
                 placeholder="Tell clients about yourself, your training approach, and why they should choose you..."
               />
+            </Grid>
+
+            {/* Profile Picture Section */}
+            <Grid item xs={12}>
+              <Typography variant="h6" sx={{ mb: 2, fontWeight: 'bold' }}>Profile Picture</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+                <Avatar
+                  src={profilePicturePreview}
+                  sx={{ width: 88, height: 88, bgcolor: '#e53935', fontWeight: 900 }}
+                >
+                  {user?.name?.charAt(0)?.toUpperCase() || 'T'}
+                </Avatar>
+                <Button
+                  variant="outlined"
+                  component="label"
+                  startIcon={<CloudUploadIcon />}
+                >
+                  Upload Profile Picture
+                  <input hidden type="file" accept="image/*" onChange={handleProfilePictureUpload} />
+                </Button>
+              </Box>
             </Grid>
 
             {/* Location Section */}

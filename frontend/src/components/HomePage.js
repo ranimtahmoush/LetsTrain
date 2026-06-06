@@ -394,7 +394,7 @@ const HomePage = () => {
 									<Link href="/" sx={{ color: '#fff', textDecoration: 'none', fontWeight: 500 }}>Home</Link>
 									<Link href="/classes" sx={{ color: '#fff', textDecoration: 'none', fontWeight: 500 }}>Explore Classes</Link>
 									<Link href="/trainers" sx={{ color: '#fff', textDecoration: 'none', fontWeight: 500 }}>Find Trainers</Link>
-									<Link href="/for-trainers" sx={{ color: '#fff', textDecoration: 'none', fontWeight: 500 }}>For Trainers</Link>
+									<Link href="/trainer-portal-register" sx={{ color: '#fff', textDecoration: 'none', fontWeight: 500 }}>For Trainers</Link>
 								</Box>
 							</Grid>
 							<Grid item xs={12} md={4}>

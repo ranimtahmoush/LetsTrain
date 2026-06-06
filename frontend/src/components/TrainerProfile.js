@@ -44,10 +44,12 @@ const TrainerProfile = () => {
 
 	// State for login prompt dialog
 	const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+	const [loginPromptAction, setLoginPromptAction] = useState('message'); // 'message' or 'book'
 	const [messageLoading, setMessageLoading] = useState(false);
 
 	const handleMessageClick = async () => {
 		if (!user) {
+			setLoginPromptAction('message');
 			setLoginPromptOpen(true);
 			return;
 		}
@@ -85,11 +87,15 @@ const TrainerProfile = () => {
 
 	const handleLoginRedirect = () => {
 		setLoginPromptOpen(false);
-		navigate(`/login?returnUrl=/trainer/${id}?message=1`);
+		const returnUrl = loginPromptAction === 'book' 
+			? `/login?returnUrl=/trainer/${id}?book=1`
+			: `/login?returnUrl=/trainer/${id}?message=1`;
+		navigate(returnUrl);
 	};
 
 	const handleBookSession = () => {
 		if (!user) {
+			setLoginPromptAction('book');
 			setLoginPromptOpen(true);
 			return;
 		}
@@ -210,7 +216,7 @@ const TrainerProfile = () => {
 	const price = trainer.pricePerSession || 0;
 	const location = trainer.user?.location || trainer.location || 'Unknown';
 	const name = trainer.user?.name || trainer.name || 'Trainer';
-	const profilePicture = trainer.profilePicture || '';
+		const profilePicture = trainer.profilePicture || trainer.user?.profilePicture || '';
 	const bio = trainer.bio || '';
 	const email = trainer.user?.email || '';
 	const instagram = trainer.user?.instagram || '';
@@ -408,8 +414,8 @@ const TrainerProfile = () => {
 						{/* ABOUT SECTION */}
 						{bio && (
 							<Box sx={{ mb: 3.5 }}>
-								<Typography sx={{ fontWeight: 800, fontSize: { xs: 22, md: 26 }, color: '#1a1a1a', mb: 1.5, display: 'flex', alignItems: 'center', gap: 1 }}>
-									<span style={{ fontSize: '24px' }}>📝</span> About
+							<Typography sx={{ fontWeight: 950, fontSize: { xs: 24, md: 28 }, color: '#101820', mb: 2, display: 'flex', alignItems: 'center', gap: 1.2 }}>
+								<span style={{ fontSize: '26px' }}>📝</span> About
 								</Typography>
 								<Box sx={{ background: '#fff', p: 3, borderRadius: 3, border: '1px solid #ddd', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
 									<Typography sx={{ fontSize: 16, lineHeight: 1.75, color: '#555', textAlign: 'left' }}>
@@ -420,62 +426,65 @@ const TrainerProfile = () => {
 						)}
 
 						{/* STATS GRID */}
-						<Box sx={{ mb: 2.75, p: 3, background: '#fff', borderRadius: 3, boxShadow: '0 2px 8px rgba(0,0,0,0.08)', border: '1px solid #f0f0f0' }}>
-						<Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center' }}>
-							<Box sx={{ display: 'flex', gap: 0.4, alignItems: 'baseline' }}>
-								<Typography sx={{ fontSize: 32, fontWeight: 900, color: '#e53935' }}>
-									{experience}
-								</Typography>
-								<Typography sx={{ fontSize: 12, color: '#888', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.2 }}>
-									yrs
-								</Typography>
-							</Box>
-							<Box sx={{ width: '1px', height: 18, background: '#e0e0e0' }} />
-							<Box sx={{ display: 'flex', gap: 0.4, alignItems: 'baseline' }}>
-								<Typography sx={{ fontSize: 32, fontWeight: 900, color: '#e53935' }}>
-									{clientsTrained}
-								</Typography>
-								<Typography sx={{ fontSize: 12, color: '#888', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.2 }}>
-									clients
-								</Typography>
-							</Box>
-							<Box sx={{ width: '1px', height: 18, background: '#e0e0e0' }} />
-							<Box sx={{ display: 'flex', gap: 0.4, alignItems: 'baseline' }}>
-								<Typography sx={{ fontSize: 32, fontWeight: 900, color: '#e53935' }}>
-									{sessionsCompleted}
-								</Typography>
-								<Typography sx={{ fontSize: 12, color: '#888', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.2 }}>
-									sessions
-								</Typography>
-							</Box>
-							<Box sx={{ width: '1px', height: 18, background: '#e0e0e0' }} />
-							<Box sx={{ display: 'flex', gap: 0.35, alignItems: 'center' }}>
-								<Box sx={{ display: 'flex', gap: 0.15 }}>
-									{[...Array(5)].map((_, i) => (
-										<StarIcon key={i} sx={{ color: i < Math.round(avgRating) ? '#ffc107' : '#e0e0e0', fontSize: 15 }} />
-									))}
+						<Grid container spacing={2} sx={{ mb: 3.2 }}>
+							<Grid item xs={6} sm={3}>
+								<Box sx={{ background: '#fff', p: 2.2, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)', textAlign: 'center' }}>
+									<Typography sx={{ fontSize: 32, fontWeight: 950, color: '#e53935', lineHeight: 1 }}>
+										{experience}
+									</Typography>
+									<Typography sx={{ fontSize: 11, color: '#9fb0bf', fontWeight: 900, textTransform: 'uppercase', letterSpacing: 0.3, mt: 0.8 }}>
+										Years
+									</Typography>
 								</Box>
-								<Typography sx={{ fontSize: 15, fontWeight: 800, color: '#e53935', ml: 0.25 }}>
-									{avgRating > 0 ? avgRating.toFixed(1) : 'N/A'}
-								</Typography>
-								<Typography sx={{ fontSize: 11, color: '#888', fontWeight: 600, ml: 0.25 }}>
-									({reviews.length})
-								</Typography>
-							</Box>
-						</Box>
-					</Box>
+							</Grid>
+							<Grid item xs={6} sm={3}>
+								<Box sx={{ background: '#fff', p: 2.2, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)', textAlign: 'center' }}>
+									<Typography sx={{ fontSize: 32, fontWeight: 950, color: '#e53935', lineHeight: 1 }}>
+										{clientsTrained}
+									</Typography>
+									<Typography sx={{ fontSize: 11, color: '#9fb0bf', fontWeight: 900, textTransform: 'uppercase', letterSpacing: 0.3, mt: 0.8 }}>
+										Clients
+									</Typography>
+								</Box>
+							</Grid>
+							<Grid item xs={6} sm={3}>
+								<Box sx={{ background: '#fff', p: 2.2, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)', textAlign: 'center' }}>
+									<Typography sx={{ fontSize: 32, fontWeight: 950, color: '#e53935', lineHeight: 1 }}>
+										{sessionsCompleted}
+									</Typography>
+									<Typography sx={{ fontSize: 11, color: '#9fb0bf', fontWeight: 900, textTransform: 'uppercase', letterSpacing: 0.3, mt: 0.8 }}>
+										Sessions
+									</Typography>
+								</Box>
+							</Grid>
+							<Grid item xs={6} sm={3}>
+								<Box sx={{ background: '#fff', p: 2.2, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)', textAlign: 'center' }}>
+									<Box sx={{ display: 'flex', gap: 0.15, justifyContent: 'center', mb: 0.6 }}>
+										{[...Array(5)].map((_, i) => (
+											<StarIcon key={i} sx={{ color: i < Math.round(avgRating) ? '#ffc107' : '#e0e0e0', fontSize: 14 }} />
+										))}
+									</Box>
+									<Typography sx={{ fontSize: 14, fontWeight: 900, color: '#e53935' }}>
+										{avgRating > 0 ? avgRating.toFixed(1) : 'N/A'}
+									</Typography>
+									<Typography sx={{ fontSize: 11, color: '#9fb0bf', fontWeight: 900, textTransform: 'uppercase', letterSpacing: 0.3, mt: 0.3 }}>
+										({reviews.length})
+									</Typography>
+								</Box>
+							</Grid>
+						</Grid>
 
 				{/* SPECIALTIES & CERTIFICATIONS */}
 						<Box sx={{ mb: 2.75 }}>
-							<Typography sx={{ fontWeight: 800, fontSize: { xs: 24, md: 28 }, color: '#1a1a1a', mb: 2.25, display: 'flex', alignItems: 'center', gap: 1 }}>
+							<Typography sx={{ fontWeight: 950, fontSize: { xs: 24, md: 28 }, color: '#101820', mb: 2.5, display: 'flex', alignItems: 'center', gap: 1.2 }}>
 								✨ Specialties & Certifications
 							</Typography>
 							<Grid container spacing={2.5}>
 								{/* Specialties */}
 								{specialties.length > 0 && (
 									<Grid item xs={12} sm={6}>
-										<Box sx={{ background: '#fff', p: 3, borderRadius: 3, border: '1px solid #f0f0f0', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', transition: 'all 0.2s ease' }}>
-											<Typography sx={{ fontWeight: 800, fontSize: 13, color: '#1a1a1a', mb: 2, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+								<Box sx={{ background: '#fff', p: 2.8, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)' }}>
+									<Typography sx={{ fontWeight: 950, fontSize: 12, color: '#101820', mb: 2, textTransform: 'uppercase', letterSpacing: 0.4 }}>
 												Specialties
 											</Typography>
 											<Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
@@ -502,15 +511,15 @@ const TrainerProfile = () => {
 								{/* Certifications */}
 								{certificates.length > 0 && (
 									<Grid item xs={12} sm={6}>
-										<Box sx={{ background: '#fff', p: 3, borderRadius: 3, border: '1px solid #f0f0f0', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', transition: 'all 0.2s ease' }}>
-											<Typography sx={{ fontWeight: 800, fontSize: 13, color: '#1a1a1a', mb: 2, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+								<Box sx={{ background: '#fff', p: 2.8, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)' }}>
+									<Typography sx={{ fontWeight: 950, fontSize: 12, color: '#101820', mb: 2, textTransform: 'uppercase', letterSpacing: 0.4 }}>
 												Certifications
 											</Typography>
 											<Stack spacing={1.25}>
 												{certificates.map((cert, i) => (
-													<Box key={i} sx={{ display: 'flex', gap: 1.25, alignItems: 'flex-start', pb: i !== certificates.length - 1 ? 1.25 : 0, borderBottom: i !== certificates.length - 1 ? '1px solid #f0f0f0' : 'none' }}>
-														<Box sx={{ fontSize: 16, mt: 0.25 }}>🏆</Box>
-														<Typography sx={{ fontSize: 14, color: '#333', fontWeight: 600, lineHeight: 1.5 }}>{cert}</Typography>
+										<Box key={i} sx={{ display: 'flex', gap: 1.2, alignItems: 'flex-start', pb: i !== certificates.length - 1 ? 1.2 : 0, borderBottom: i !== certificates.length - 1 ? '1px solid #e4eaf0' : 'none' }}>
+											<Box sx={{ fontSize: 17, mt: 0.2, flexShrink: 0 }}>🏆</Box>
+											<Typography sx={{ fontSize: 14, color: '#17212b', fontWeight: 700, lineHeight: 1.5 }}>{cert}</Typography>
 												</Box>
 											))}
 										</Stack>
@@ -523,14 +532,14 @@ const TrainerProfile = () => {
 				{/* CLIENT RATINGS BREAKDOWN */}
 				{Object.values(averageMetrics).some(v => v > 0) && (
 					<Box sx={{ mb: 2.75 }}>
-						<Typography sx={{ fontWeight: 800, fontSize: 13, mb: 2.25, color: '#1a1a1a', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+							<Typography sx={{ fontWeight: 950, fontSize: 12, mb: 2.5, color: '#101820', textTransform: 'uppercase', letterSpacing: 0.4 }}>
 							⭐ Client Ratings
 						</Typography>
 						<Grid container spacing={2.5}>
 							{metricLabels.map(m => (
 								<Grid item xs={12} sm={6} md={3} key={m.key}>
-									<Box sx={{ background: '#fff', p: 2.5, borderRadius: 3, border: '1px solid #f0f0f0', boxShadow: '0 2px 8px rgba(0,0,0,0.08)', transition: 'all 0.2s ease' }}>
-										<Typography sx={{ fontWeight: 800, color: '#1a1a1a', mb: 1.25, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4 }}>
+									<Box sx={{ background: '#fff', p: 2.2, borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)' }}>
+										<Typography sx={{ fontWeight: 950, color: '#101820', mb: 1.2, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.3 }}>
 											{m.label}
 										</Typography>
 										<Box sx={{ display: 'flex', gap: 0.15, mb: 0.75 }}>
@@ -539,13 +548,13 @@ const TrainerProfile = () => {
 													key={i} 
 													sx={{ 
 														color: i < Math.round(Number(averageMetrics[m.key] || 0)) ? '#ffc107' : '#e0e0e0', 
-														fontSize: 13 
+															fontSize: 12 
 													}} 
 												/>
 											))}
 										</Box>
-										<Typography sx={{ color: '#e53935', fontWeight: 900, fontSize: 16 }}>
-											{(Number(averageMetrics[m.key] || 0)).toFixed(1)}/5
+										<Typography sx={{ color: '#e53935', fontWeight: 950, fontSize: 15 }}>
+											{(Number(averageMetrics[m.key] || 0)).toFixed(1)}
 										</Typography>
 									</Box>
 								</Grid>
@@ -557,7 +566,7 @@ const TrainerProfile = () => {
 						{/* REVIEWS SECTION */}
 						<Box sx={{ pb: 0 }}>
 						<Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2.25, gap: 2 }}>
-										<Typography sx={{ fontWeight: 800, fontSize: { xs: 24, md: 28 }, color: '#1a1a1a', display: 'flex', alignItems: 'center', gap: 1 }}>
+											<Typography sx={{ fontWeight: 950, fontSize: { xs: 24, md: 28 }, color: '#101820', display: 'flex', alignItems: 'center', gap: 1.2 }}>
 											⭐ Reviews {reviews.length > 0 && `(${reviews.length})`}
 								</Typography>
 								{!showAddReview && (
@@ -567,13 +576,13 @@ const TrainerProfile = () => {
 										sx={{ 
 											background: '#e53935',
 											color: '#fff',
-											fontWeight: 700,
-												fontSize: 14,
-												borderRadius: 2,
-												px: 2.75,
-												py: 1.1,
-												boxShadow: '0 4px 12px rgba(229, 57, 53, 0.3)',
-												'&:hover': { background: '#c62828', boxShadow: '0 6px 16px rgba(229, 57, 53, 0.4)' }
+											fontWeight: 900,
+											fontSize: 14,
+											borderRadius: 1.3,
+											px: 2.4,
+											py: 1,
+											boxShadow: '0 12px 24px rgba(229, 57, 53, 0.22)',
+											'&:hover': { background: '#c62828', boxShadow: '0 14px 28px rgba(229, 57, 53, 0.28)' }
 										}}
 									>
 										Add Review
@@ -582,21 +591,22 @@ const TrainerProfile = () => {
 							</Box>
 
 							{reviews.length === 0 && !showAddReview && (
-									<Box sx={{ textAlign: 'center', py: 3.5, background: '#fafafa', borderRadius: 3, border: '1px solid #f0f0f0', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
-										<Typography sx={{ fontSize: 15, fontWeight: 700, color: '#999', mb: 0.75 }}>
+									<Box sx={{ textAlign: 'center', py: 4, background: '#fff', borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)' }}>
+										<Typography sx={{ fontSize: 15, fontWeight: 800, color: '#17212b', mb: 0.5 }}>
 									No reviews yet
 								</Typography>
-								<Typography sx={{ fontSize: 13, color: '#bbb' }}>
-									</Typography>
+								<Typography sx={{ fontSize: 13, color: '#657483' }}>
+									Be the first to share your experience
+								</Typography>
 								</Box>
 							)}
 
 							{showAddReview && (
-							<Box sx={{ mb: 2.5, p: 3, background: '#f8f9fa', borderRadius: 2, border: '1px solid #eee' }}>
+							<Box sx={{ mb: 2.5, p: 3.2, background: '#fff', borderRadius: 2, border: '1px solid #e4eaf0', boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)' }}>
 								<form onSubmit={handleReviewSubmit}>
 									<Stack spacing={2}>
 										<Box>
-											<Typography variant="body2" sx={{ fontWeight: 700, mb: 1.5, color: '#1a1a1a', fontSize: 14 }}>
+											<Typography variant="body2" sx={{ fontWeight: 900, mb: 1.5, color: '#17212b', fontSize: 13 }}>
 												Your Rating <span style={{ color: '#e53935' }}>*</span>
 											</Typography>
 											<Rating
@@ -616,21 +626,28 @@ const TrainerProfile = () => {
 											variant="outlined"
 											sx={{
 												'& .MuiOutlinedInput-root': {
-													borderRadius: 1.5,
+													borderRadius: 1.3,
 													fontSize: 14,
-													background: '#fff'
+													background: '#fbfcfd',
+													'& fieldset': { borderColor: '#d8e1e9' },
+													'&:hover fieldset': { borderColor: '#b6c4cf' },
+													'&.Mui-focused fieldset': { borderColor: '#e53935', borderWidth: 1.5 }
+												},
+												'& .MuiInputLabel-root': {
+													color: '#657483',
+													fontWeight: 600
 												}
 											}}
 										/>
 										<Box>
-											<Typography variant="body2" sx={{ fontWeight: 600, mb: 1.5, color: '#666', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+											<Typography variant="body2" sx={{ fontWeight: 900, mb: 1.5, color: '#17212b', fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.3 }}>
 												Rate specific areas (optional)
 											</Typography>
 											<Grid container spacing={2}>
 												{metricLabels.map(m => (
 													<Grid item xs={6} sm={3} key={m.key}>
 														<Box>
-															<Typography variant="caption" sx={{ fontWeight: 600, color: '#333', display: 'block', mb: 0.75, fontSize: 12 }}>{m.label}</Typography>
+															<Typography variant="caption" sx={{ fontWeight: 800, color: '#17212b', display: 'block', mb: 0.75, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.2 }}>{m.label}</Typography>
 															<Rating
 																name={m.key}
 																value={reviewMetrics[m.key] || 0}
@@ -649,61 +666,63 @@ const TrainerProfile = () => {
 											sx={{ 
 												background: '#e53935',
 												color: '#fff',
-												fontWeight: 700,
-												py: 1,
-													fontSize: 14,
-													'&:hover': { background: '#c62828' }
-												}}
-											>
-												Post Review
-											</Button>
+												fontWeight: 900,
+												py: 1.2,
+												fontSize: 14,
+												borderRadius: 1.3,
+												boxShadow: '0 12px 24px rgba(229, 57, 53, 0.22)',
+												'&:hover': { background: '#c62828', boxShadow: '0 14px 28px rgba(229, 57, 53, 0.28)' }
+											}}
+										>
+											Post Review
+										</Button>
 										</Stack>
 									</form>
 								</Box>
 							)}
 
 							{reviews.length > 0 && (
-						<Stack spacing={1.75}>
+						<Stack spacing={1.5}>
 							{reviews.map((review, idx) => (
 								<Box 
 									key={idx}
 									sx={{ 
-										p: 2.25,
+										p: 2.5,
 										background: '#fff',
 										borderRadius: 2,
-										border: '1px solid #e5e5e5',
+										border: '1px solid #e4eaf0',
 										transition: 'all 0.3s ease',
-										boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
-											'&:hover': {
-												boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-												borderColor: '#e0e0e0'
-											}
-										}}
+										boxShadow: '0 8px 18px rgba(23, 33, 43, 0.05)',
+										'&:hover': {
+											boxShadow: '0 12px 24px rgba(23, 33, 43, 0.08)',
+											borderColor: '#d8e1e9'
+										}
+									}}
 									>
 										{/* Review Header */}
-									<Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.25, gap: 2 }}>
-										<Box sx={{ display: 'flex', gap: 1.25, flex: 1 }}>
+									<Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1.5, gap: 2 }}>
+										<Box sx={{ display: 'flex', gap: 1.2, flex: 1 }}>
 											<Avatar 
 												src={review.client?.profilePicture} 
 												alt={review.client?.name}
 												sx={{ width: 32, height: 32, flexShrink: 0 }}
 											/>
 											<Box>
-												<Typography sx={{ fontWeight: 700, color: '#1a1a1a', fontSize: 13.5 }}>
+												<Typography sx={{ fontWeight: 950, color: '#17212b', fontSize: 13.5 }}>
 													{review.client?.name || 'Anonymous'}
 												</Typography>
-												<Typography sx={{ color: '#999', fontSize: 11.5 }}>
+												<Typography sx={{ color: '#9fb0bf', fontSize: 11.5 }}>
 													{new Date(review.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
 												</Typography>
 											</Box>
 										</Box>
-										<Box sx={{ display: 'flex', gap: 0.15 }}>
+										<Box sx={{ display: 'flex', gap: 0.2 }}>
 											{[...Array(5)].map((_, i) => (
 												<StarIcon 
 													key={i} 
 													sx={{ 
-														color: i < review.rating ? '#ffc107' : '#e5e5e5', 
-														fontSize: 14 
+														color: i < review.rating ? '#ffc107' : '#e0e0e0', 
+														fontSize: 15 
 													}}
 												/>
 											))}
@@ -711,28 +730,28 @@ const TrainerProfile = () => {
 									</Box>
 
 											{/* Review Text */}
-										<Typography sx={{ color: '#555', lineHeight: 1.65, mb: 1, fontSize: 13.5, fontWeight: 500 }}>
+										<Typography sx={{ color: '#657483', lineHeight: 1.7, mb: 1.25, fontSize: 14, fontWeight: 500 }}>
 											"{review.comment}"
 										</Typography>
 
 									{/* Metrics Grid (if any) */}
 									{review.metrics && Object.values(review.metrics).some(v => v > 0) && (
-										<Box sx={{ pt: 1.25, borderTop: '1px solid #f0f0f0' }}>
-											<Grid container spacing={0.75} sx={{ mt: 0 }}>
+										<Box sx={{ pt: 1.5, borderTop: '1px solid #e4eaf0' }}>
+											<Grid container spacing={1} sx={{ mt: 0 }}>
 												{metricLabels.map(m => 
 													review.metrics?.[m.key] > 0 ? (
 														<Grid item xs={6} sm={3} key={m.key}>
 															<Box>
-																<Typography sx={{ color: '#666', fontWeight: 600, display: 'block', mb: 0.4, fontSize: 11 }}>
+															<Typography sx={{ color: '#657483', fontWeight: 800, display: 'block', mb: 0.6, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.2 }}>
 																	{m.label}
 																</Typography>
-																<Box sx={{ display: 'flex', gap: 0.1 }}>
+																<Box sx={{ display: 'flex', gap: 0.15 }}>
 																	{[...Array(5)].map((_, i) => (
 																		<StarIcon 
 																			key={i} 
 																			sx={{ 
-																				color: i < review.metrics[m.key] ? '#e53935' : '#e8e8e8', 
-																				fontSize: 11 
+																				color: i < review.metrics[m.key] ? '#e53935' : '#e0e0e0', 
+																				fontSize: 12 
 																			}} 
 																		/>
 																	))}
@@ -753,9 +772,14 @@ const TrainerProfile = () => {
 				</Box>
 			</Box>
 			<Dialog open={loginPromptOpen} onClose={handleLoginPromptClose} PaperProps={{ sx: { borderRadius: 3, minWidth: 320, maxWidth: 400, boxShadow: '0 4px 16px rgba(0, 0, 0, 0.12)' } }}>
-				<DialogTitle sx={{ background: '#fff', color: '#1a1a1a', fontWeight: 700, fontSize: 16, pb: 1.5 }}>Please log in to message this trainer</DialogTitle>
+				<DialogTitle sx={{ background: '#fff', color: '#1a1a1a', fontWeight: 700, fontSize: 16, pb: 1.5 }}>
+					{loginPromptAction === 'book' ? 'Please log in to book with this trainer' : 'Please log in to message this trainer'}
+				</DialogTitle>
 				<DialogContent sx={{ px: 3, py: 2.5, background: '#fff', fontSize: 14, color: '#666' }}>
-					You need to sign in to start a conversation. This only takes a few seconds!
+					{loginPromptAction === 'book' 
+						? 'You need to sign in to book a session. This only takes a few seconds!'
+						: 'You need to sign in to start a conversation. This only takes a few seconds!'
+					}
 				</DialogContent>
 				<DialogActions sx={{ px: 3, pb: 2.5, background: '#fff', gap: 1.5 }}>
 					<Button onClick={handleLoginPromptClose} sx={{ color: '#666', fontWeight: 500, borderRadius: 2, textTransform: 'none' }}>Cancel</Button>

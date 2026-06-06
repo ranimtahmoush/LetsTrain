@@ -22,29 +22,56 @@ import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined';
 import GoogleIcon from '@mui/icons-material/Google';
-import { useAuth } from './AuthContext';
+
+// Email validation regex
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const Register = () => {
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', location: '', phone: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
   const navigate = useNavigate();
-  const { login } = useAuth();
+
+  const validateEmail = (email) => {
+    if (!email) {
+      setEmailError('Email is required');
+      return false;
+    }
+    if (!emailRegex.test(email)) {
+      setEmailError('Please enter a valid email');
+      return false;
+    }
+    setEmailError('');
+    return true;
+  };
 
   const onChange = e => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError('');
+    if (e.target.name === 'email') {
+      setEmailError('');
+    }
+  };
+
+  const onEmailBlur = e => {
+    validateEmail(e.target.value);
   };
 
   const onSubmit = async e => {
     e.preventDefault();
     setError('');
+    
+    // Validate email before submission
+    if (!validateEmail(form.email)) {
+      return;
+    }
+
     try {
       // Send firstName and lastName as separate fields, or combine if backend expects 'name'
       const payload = { ...form, name: form.firstName + ' ' + form.lastName, role: 'client' };
-      const res = await axios.post('http://localhost:5000/api/auth/register', payload);
-      login(res.data.token);
-      navigate('/'); // Redirect to homepage after registration
+      await axios.post('http://localhost:5000/api/auth/register', payload);
+      navigate('/login?verifyPending=1'); // Ask user to verify email first
     } catch (err) {
       setError(err.response?.data?.msg || 'Registration failed');
     }
@@ -142,6 +169,9 @@ const Register = () => {
               name="email"
               autoComplete="email"
               onChange={onChange}
+              onBlur={onEmailBlur}
+              error={!!emailError}
+              helperText={emailError}
               sx={{ mb: 2 }}
               InputProps={{
                 startAdornment: (

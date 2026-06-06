@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-	Container, Box, Typography, Grid, Paper, Button, TextField, Select, MenuItem, FormControl, Card, CardContent, CardMedia, Chip, useMediaQuery, Modal, Divider, Stack
+	Container, Box, Typography, Grid, Paper, Button, TextField, MenuItem, Card, CardContent, CardMedia, Chip, Modal, Divider, Stack, Dialog, DialogTitle, DialogContent, DialogActions, Alert, Snackbar
 } from '@mui/material';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
@@ -14,6 +14,8 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
 import LocalOfferIcon from '@mui/icons-material/LocalOffer';
+import { useAuth } from './AuthContext';
+import axios from 'axios';
 
 const locations = [
 	'Lebanon', 'Beirut', 'Tripoli', 'Tyre', 'Sidon', 'Jounieh'
@@ -34,6 +36,9 @@ const classCategories = [
 	{ label: 'CrossFit', icon: '🏋️' },
 ];
 
+const HEADER_HEIGHT = { xs: 56, sm: 64 };
+const DEFAULT_CLASS_IMAGE = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=300&fit=crop';
+
 function formatClassDate(dateString) {
 	if (!dateString) return '';
 	const date = new Date(dateString);
@@ -47,9 +52,28 @@ function formatClassDate(dateString) {
 	});
 }
 
+function getTrainerName(cls) {
+	const trainer = cls?.trainer;
+	if (!trainer) return 'Trainer';
+	if (typeof trainer === 'string') return trainer;
+	return trainer.name || trainer.user?.name || 'Trainer';
+}
+
+function getClassImage(cls) {
+	return cls?.classImage || cls?.image || DEFAULT_CLASS_IMAGE;
+}
+
+function getSpotsLeft(cls) {
+	const maxParticipants = Number(cls?.maxParticipants) || 0;
+	const currentParticipants = Number(cls?.currentParticipants) || 0;
+	return Math.max(maxParticipants - currentParticipants, 0);
+}
+
 const ExplorePage = () => {
 	const navigate = useNavigate();
+	const { user } = useAuth();
 	const [filters, setFilters] = useState({
+		search: '',
 		location: '',
 		category: '',
 		date: '',
@@ -57,9 +81,14 @@ const ExplorePage = () => {
 		gym: '',
 	});
 	const [activeCategory, setActiveCategory] = useState('');
-	const isMobile = useMediaQuery('(max-width:600px)');
 	const [classes, setClasses] = useState([]);
 	const [selectedClass, setSelectedClass] = useState(null);
+	const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+	const [bookingModalOpen, setBookingModalOpen] = useState(false);
+	const [selectedClassForBooking, setSelectedClassForBooking] = useState(null);
+	const [bookingLoading, setBookingLoading] = useState(false);
+	const [bookingError, setBookingError] = useState('');
+	const [bookingNotice, setBookingNotice] = useState({ open: false, severity: 'success', message: '' });
 
 	useEffect(() => {
 		const fetchClasses = async () => {
@@ -83,14 +112,50 @@ const ExplorePage = () => {
 	const handleOpenClass = (cls) => setSelectedClass(cls);
 	const handleCloseClass = () => setSelectedClass(null);
 
+	const handleDMTrainer = (cls) => {
+		if (!user) {
+			setLoginPromptOpen(true);
+			return;
+		}
+		const trainerData = cls?.trainer || {};
+		const trainerName = typeof trainerData === 'string' ? trainerData : (trainerData.name || trainerData.user?.name || 'Trainer');
+		const trainerId = typeof trainerData === 'string' ? trainerData : (trainerData._id || trainerData.id || trainerData.user?._id);
+
+		navigate('/messages', {
+			state: {
+				from: '/classes',
+				trainerId: trainerId,
+				trainerName: trainerName
+			}
+		});
+	};
+
+	const handleBookSpot = (cls) => {
+		if (!user) {
+			setLoginPromptOpen(true);
+			return;
+		}
+		setBookingError('');
+		setSelectedClassForBooking(cls);
+		setBookingModalOpen(true);
+	};
+
 	const now = new Date();
+	const normalizedSearch = filters.search.trim().toLowerCase();
 	const filteredClasses = classes
-		.filter(cls => new Date(cls.date) >= now && cls.status === 'active')
+		.filter(cls => (!cls.date || new Date(cls.date) >= now) && (!cls.status || cls.status === 'active'))
 		.filter(cls =>
+			(!normalizedSearch || [
+				cls.title,
+				cls.category,
+				cls.gym,
+				cls.location,
+				getTrainerName(cls),
+			].filter(Boolean).join(' ').toLowerCase().includes(normalizedSearch)) &&
 			(!filters.location || cls.location === filters.location) &&
 			(!filters.category || cls.category === filters.category) &&
 			(!filters.date || new Date(cls.date).toISOString().slice(0,10) === filters.date) &&
-			(!filters.time || (cls.date && new Date(cls.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) === filters.time)) &&
+			(!filters.time || (cls.date && dayjs(cls.date).format('HH:mm') === filters.time)) &&
 			(!filters.gym || (cls.gym && cls.gym === filters.gym))
 		);
 
@@ -98,6 +163,7 @@ const ExplorePage = () => {
 		<LocalizationProvider dateAdapter={AdapterDayjs}>
 			<>
 				<Header />
+				<Box sx={{ height: HEADER_HEIGHT }} />
 				{/* HERO SECTION */}
 			<Box sx={{
 				minHeight: { xs: 420, md: 520 },
@@ -201,8 +267,8 @@ const ExplorePage = () => {
 							slotProps={{
 								textField: {
 									size: 'small',
-									sx: { 
-										flex: 1.2, 
+									sx: {
+										flex: 1.2,
 										minWidth: 160,
 										'& .MuiOutlinedInput-input': {
 											color: filters.date ? '#e53935' : 'inherit',
@@ -237,8 +303,8 @@ const ExplorePage = () => {
 							slotProps={{
 								textField: {
 									size: 'small',
-									sx: { 
-										flex: 0.9, 
+									sx: {
+										flex: 0.9,
 										minWidth: 110,
 										'& .MuiOutlinedInput-input': {
 											color: filters.time ? '#e53935' : 'inherit',
@@ -304,9 +370,12 @@ const ExplorePage = () => {
 							</Grid>
 						) : (
 							filteredClasses.map((cls) => (
-								<Grid item xs={12} sm={6} md={4} key={cls.id}>
+								<Grid item xs={12} sm={6} md={4} key={cls._id || cls.id || `${cls.title}-${cls.date}`}>
 									<Card
 										sx={{
+											height: '100%',
+											display: 'flex',
+											flexDirection: 'column',
 											borderRadius: 3,
 											boxShadow: '0 4px 24px rgba(229,57,53,0.08)',
 											transition: 'transform 0.2s, box-shadow 0.2s',
@@ -321,11 +390,11 @@ const ExplorePage = () => {
 										<CardMedia
 											component="img"
 											height="180"
-											image={cls.image}
+											image={getClassImage(cls)}
 											alt={cls.title}
 											sx={{ objectFit: 'cover' }}
 										/>
-										<CardContent>
+										<CardContent sx={{ flexGrow: 1 }}>
 											<Typography variant="h6" sx={{ fontWeight: 'bold', mb: 1 }}>
 												{cls.title}
 											</Typography>
@@ -333,7 +402,7 @@ const ExplorePage = () => {
 												{cls.category} • {cls.gym}
 											</Typography>
 											<Typography variant="body2" sx={{ color: '#555', mb: 0.5 }}>
-												Trainer: {cls.trainer && typeof cls.trainer === 'object' ? cls.trainer.name : cls.trainer}
+												Trainer: {getTrainerName(cls)}
 											</Typography>
 											<Typography variant="body2" sx={{ color: '#555', mb: 0.5 }}>
 												<LocationOnIcon sx={{ fontSize: 16, verticalAlign: 'middle', mr: 0.5 }} />
@@ -344,10 +413,10 @@ const ExplorePage = () => {
 												{formatClassDate(cls.date)}
 											</Typography>
 											<Typography variant="body2" sx={{ color: '#888', mb: 0.5 }}>
-												{cls.spotsLeft} spots left
+												{getSpotsLeft(cls)} spots left
 											</Typography>
 											<Typography variant="body2" sx={{ color: '#888', mb: 0.5 }}>
-												{cls.price ? `$${cls.price}` : 'Free'} • ⭐ {cls.rating}
+												{cls.price ? `$${cls.price}` : 'Free'}{cls.rating ? ` - ${Number(cls.rating).toFixed(1)} rating` : ''}
 											</Typography>
 											<Button
 												variant="contained"
@@ -368,30 +437,169 @@ const ExplorePage = () => {
 						<Box sx={{ bgcolor: '#fff', borderRadius: 4, boxShadow: 24, p: 4, minWidth: 340, maxWidth: 420, outline: 'none' }}>
 							{selectedClass && (
 								<>
-									<img src={selectedClass.image} alt={selectedClass.title} style={{ width: '100%', borderRadius: 8, marginBottom: 16, objectFit: 'cover', maxHeight: 180 }} />
+									<img src={getClassImage(selectedClass)} alt={selectedClass.title} style={{ width: '100%', borderRadius: 8, marginBottom: 16, objectFit: 'cover', maxHeight: 180 }} />
 									<Typography variant="h5" sx={{ fontWeight: 'bold', mb: 1, color: '#e53935' }}>{selectedClass.title}</Typography>
 									<Typography variant="subtitle1" sx={{ mb: 1 }}>{selectedClass.category} • {selectedClass.gym}</Typography>
 									<Divider sx={{ mb: 2 }} />
 									<Stack spacing={1}>
-										<Typography variant="body2"><b>Trainer:</b> {selectedClass.trainer && typeof selectedClass.trainer === 'object' ? selectedClass.trainer.name : selectedClass.trainer}</Typography>
+										<Typography variant="body2"><b>Trainer:</b> {getTrainerName(selectedClass)}</Typography>
 										<Typography variant="body2"><b>Location:</b> {selectedClass.location}</Typography>
 										<Typography variant="body2"><b>Date & Time:</b> {formatClassDate(selectedClass.date)}</Typography>
-										<Typography variant="body2"><b>Spots Left:</b> {selectedClass.spotsLeft}</Typography>
+										<Typography variant="body2"><b>Spots Left:</b> {getSpotsLeft(selectedClass)}</Typography>
 										<Typography variant="body2"><b>Price:</b> {selectedClass.price ? `$${selectedClass.price}` : 'Free'}</Typography>
-										<Typography variant="body2"><b>Rating:</b> ⭐ {selectedClass.rating}</Typography>
+										<Typography variant="body2"><b>Rating:</b> {selectedClass.rating ? Number(selectedClass.rating).toFixed(1) : 'Not rated yet'}</Typography>
 										{selectedClass.description && <Typography variant="body2" sx={{ mt: 1 }}><b>Description:</b> {selectedClass.description}</Typography>}
 									</Stack>
 									<Divider sx={{ my: 2 }} />
-									<Button variant="contained" sx={{ background: '#e53935', color: '#fff', fontWeight: 'bold', borderRadius: 2, mb: 1 }} fullWidth>
+									<Button
+										variant="contained"
+										sx={{ background: '#e53935', color: '#fff', fontWeight: 'bold', borderRadius: 2, mb: 1 }}
+										fullWidth
+										onClick={() => {
+											handleCloseClass();
+											handleBookSpot(selectedClass);
+										}}
+									>
 										Book Spot
 									</Button>
-									<Button variant="outlined" sx={{ color: '#e53935', borderColor: '#e53935', fontWeight: 'bold', borderRadius: 2 }} fullWidth>
+									<Button
+										variant="outlined"
+										sx={{ color: '#e53935', borderColor: '#e53935', fontWeight: 'bold', borderRadius: 2 }}
+										fullWidth
+										onClick={() => {
+											handleCloseClass();
+											handleDMTrainer(selectedClass);
+										}}
+									>
 										DM Trainer
 									</Button>
 								</>
 							)}
 						</Box>
 					</Modal>
+
+					{/* Login Prompt Dialog */}
+					<Dialog open={loginPromptOpen} onClose={() => setLoginPromptOpen(false)}>
+						<DialogTitle sx={{ fontWeight: 'bold', color: '#e53935' }}>Sign In Required</DialogTitle>
+						<DialogContent>
+							<Typography variant="body2" sx={{ mt: 1 }}>
+								You need to sign in to message trainers or book classes. Please log in to continue.
+							</Typography>
+						</DialogContent>
+						<DialogActions>
+							<Button onClick={() => setLoginPromptOpen(false)} variant="outlined" sx={{ borderColor: '#e53935', color: '#e53935' }}>
+								Cancel
+							</Button>
+							<Button onClick={() => {
+								setLoginPromptOpen(false);
+								navigate('/login');
+							}} variant="contained" sx={{ background: '#e53935', color: '#fff' }}>
+								Go to Login
+							</Button>
+						</DialogActions>
+					</Dialog>
+
+					{/* Class Booking Modal */}
+					<Dialog open={bookingModalOpen} onClose={() => {
+						setBookingModalOpen(false);
+						setSelectedClassForBooking(null);
+					}} maxWidth="sm" fullWidth>
+						<DialogTitle sx={{ fontWeight: 'bold', color: '#e53935' }}>
+							Book {selectedClassForBooking?.title}
+						</DialogTitle>
+						<DialogContent>
+							<Box sx={{ mt: 2 }}>
+								<Alert severity="info" sx={{ mb: 2 }}>
+									<Typography variant="body2">
+										Class: <b>{selectedClassForBooking?.title}</b>
+									</Typography>
+									<Typography variant="body2">
+										Date & Time: <b>{selectedClassForBooking && formatClassDate(selectedClassForBooking.date)}</b>
+									</Typography>
+									<Typography variant="body2">
+										Price: <b>${selectedClassForBooking?.price || 'Free'}</b>
+									</Typography>
+								</Alert>
+								{bookingError && (
+									<Alert severity="error" sx={{ mb: 2 }}>
+										{bookingError}
+									</Alert>
+								)}
+								<Typography variant="body2" sx={{ mb: 2, color: '#555' }}>
+									Confirm your booking for this class. Your trainer will send you additional details.
+								</Typography>
+							</Box>
+						</DialogContent>
+						<DialogActions>
+							<Button
+								onClick={() => {
+									setBookingModalOpen(false);
+									setSelectedClassForBooking(null);
+									setBookingError('');
+								}}
+								variant="outlined"
+								sx={{ borderColor: '#e53935', color: '#e53935' }}
+								disabled={bookingLoading}
+							>
+								Cancel
+							</Button>
+							<Button
+								onClick={async () => {
+									if (!selectedClassForBooking) return;
+									setBookingLoading(true);
+									setBookingError('');
+									try {
+										const token = localStorage.getItem('token');
+										const response = await axios.post(
+											`http://localhost:5000/api/classes/${selectedClassForBooking._id}/join`,
+											{},
+											{ headers: { 'x-auth-token': token } }
+										);
+										// Update the classes list with the new participant count
+										setClasses(classes.map(cls =>
+											cls._id === selectedClassForBooking._id ? response.data : cls
+										));
+										setBookingModalOpen(false);
+										setSelectedClassForBooking(null);
+										setBookingNotice({
+											open: true,
+											severity: 'success',
+											message: `You're booked for ${selectedClassForBooking.title}. You can view it in My Bookings.`,
+										});
+									} catch (err) {
+										const message = err.response?.data?.msg || 'We could not book this class. Please try again.';
+										setBookingError(message);
+										setBookingNotice({
+											open: true,
+											severity: 'error',
+											message,
+										});
+									} finally {
+										setBookingLoading(false);
+									}
+								}}
+								variant="contained"
+								sx={{ background: '#e53935', color: '#fff' }}
+								disabled={bookingLoading}
+							>
+								{bookingLoading ? 'Booking...' : 'Confirm Booking'}
+							</Button>
+						</DialogActions>
+					</Dialog>
+					<Snackbar
+						open={bookingNotice.open}
+						autoHideDuration={4500}
+						onClose={() => setBookingNotice((prev) => ({ ...prev, open: false }))}
+						anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+					>
+						<Alert
+							severity={bookingNotice.severity}
+							onClose={() => setBookingNotice((prev) => ({ ...prev, open: false }))}
+							sx={{ width: '100%', boxShadow: '0 12px 30px rgba(23, 33, 43, 0.16)' }}
+						>
+							{bookingNotice.message}
+						</Alert>
+					</Snackbar>
 				</Container>
 			</Box>
 			</>

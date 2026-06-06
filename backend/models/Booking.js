@@ -11,6 +11,8 @@ const bookingSchema = new mongoose.Schema({
   status: { type: String, enum: ['pending', 'confirmed', 'completed', 'cancelled'], default: 'pending' },
   price: { type: Number, required: true },
   notes: { type: String, default: '' }, // Client notes for the session
+  proposedDate: { type: Date, default: null }, // Trainer proposed alternative date
+  proposedTime: { type: String, default: null }, // Trainer proposed alternative time
   commission: { type: Number, default: 0.1 }, // 10%
   createdAt: { type: Date, default: Date.now },
   updatedAt: { type: Date, default: Date.now }

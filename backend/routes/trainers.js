@@ -1,15 +1,34 @@
 const express = require('express');
 const Trainer = require('../models/Trainer');
 const Review = require('../models/Review');
+const User = require('../models/User');
 const auth = require('../middleware/auth');
+const { resolveProfilePicture } = require('../utils/profilePicture');
 
 const router = express.Router();
+
+function withResolvedProfilePicture(trainerDoc) {
+  if (!trainerDoc) return trainerDoc;
+
+  const trainer = typeof trainerDoc.toObject === 'function' ? trainerDoc.toObject({ virtuals: true }) : { ...trainerDoc };
+  const userPicture = trainer.user?.profilePicture || '';
+  const trainerPicture = trainer.profilePicture || '';
+  const name = trainer.user?.name || trainer.name || 'Trainer';
+  const resolvedPicture = resolveProfilePicture({ trainerPicture, userPicture, name });
+
+  trainer.profilePicture = resolvedPicture;
+  trainer.user = trainer.user ? { ...trainer.user, profilePicture: userPicture || resolvedPicture } : trainer.user;
+
+  return trainer;
+}
 
 // Get all trainers
 router.get('/', async (req, res) => {
   try {
-    const trainers = await Trainer.find().populate('user').sort({ rating: -1 });
-    res.json(trainers);
+    // Only show approved trainers to non-admin users
+    // Admin can see all trainers by accessing the admin panel
+    const trainers = await Trainer.find({ status: 'approved' }).populate('user').sort({ rating: -1 });
+    res.json(trainers.map(withResolvedProfilePicture));
   } catch (err) {
     res.status(500).json({ msg: 'Server error' });
   }
@@ -21,7 +40,7 @@ router.get('/profile/me', auth, async (req, res) => {
     if (req.user.role !== 'trainer') return res.status(403).json({ msg: 'Access denied' });
     const trainer = await Trainer.findOne({ user: req.user.id }).populate('user');
     if (!trainer) return res.status(404).json({ msg: 'Trainer profile not found' });
-    res.json(trainer);
+    res.json(withResolvedProfilePicture(trainer));
   } catch (err) {
     res.status(500).json({ msg: 'Server error' });
   }
@@ -31,6 +50,10 @@ router.get('/profile/me', auth, async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const trainer = await Trainer.findById(req.params.id).populate('user');
+    if (!trainer || trainer.status !== 'approved') {
+      return res.status(404).json({ msg: 'Trainer not found' });
+    }
+
     const reviews = await Review.find({ trainer: req.params.id }).populate('client', 'name email profilePicture');
     
     console.log('=== TRAINER PROFILE FETCH ===');
@@ -46,7 +69,7 @@ router.get('/:id', async (req, res) => {
       });
     });
     
-    res.json({ trainer, reviews });
+    res.json({ trainer: withResolvedProfilePicture(trainer), reviews });
   } catch (err) {
     res.status(500).json({ msg: 'Server error' });
   }
@@ -56,18 +79,37 @@ router.get('/:id', async (req, res) => {
 router.post('/', auth, async (req, res) => {
   if (req.user.role !== 'trainer') return res.status(403).json({ msg: 'Access denied' });
 
-  const { portfolio, bio, specialties, experience, pricePerSession } = req.body;
+  const {
+    portfolio,
+    bio,
+    specialties,
+    experience,
+    pricePerSession,
+    mapLocation,
+    certificates,
+    profilePicture,
+  } = req.body;
   try {
+    const currentUser = await User.findById(req.user.id).select('name profilePicture');
+    const resolvedProfilePicture = profilePicture || currentUser?.profilePicture || resolveProfilePicture({
+      trainerPicture: '',
+      userPicture: currentUser?.profilePicture || '',
+      name: currentUser?.name || req.user.name || 'Trainer',
+    });
     const trainer = new Trainer({
       user: req.user.id,
       portfolio,
       bio,
       specialties,
       experience,
-      pricePerSession
+      pricePerSession,
+      mapLocation,
+      certificates,
+      profilePicture: resolvedProfilePicture,
+      status: 'pending'
     });
     await trainer.save();
-    res.json(trainer);
+    res.json(withResolvedProfilePicture(trainer));
   } catch (err) {
     res.status(500).json({ msg: 'Server error' });
   }
@@ -125,8 +167,17 @@ router.put('/:id', auth, async (req, res) => {
 
     const updates = req.body;
     Object.assign(trainer, updates);
+    if (!trainer.profilePicture) {
+      const user = await User.findById(req.user.id).select('name profilePicture');
+      trainer.profilePicture = resolveProfilePicture({
+        trainerPicture: trainer.profilePicture,
+        userPicture: user?.profilePicture || '',
+        name: user?.name || 'Trainer',
+      });
+    }
     await trainer.save();
-    res.json(trainer);
+    const updatedTrainer = await Trainer.findById(trainer._id).populate('user');
+    res.json(withResolvedProfilePicture(updatedTrainer || trainer));
   } catch (err) {
     res.status(500).json({ msg: 'Server error' });
   }

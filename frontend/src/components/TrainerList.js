@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import Header from './Header';
+import TrainerMapDialog, { getTrainerMapsUrl } from './TrainerMapDialog';
 import {
 	Container, Typography, Grid, Card, CardContent, CardActions, Button,
-	TextField, MenuItem, InputLabel, Box, Paper, InputAdornment, Rating
+	TextField, MenuItem, Box, Paper, Rating, Stack
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import LocationOnIcon from '@mui/icons-material/LocationOn';
 import FitnessCenterIcon from '@mui/icons-material/FitnessCenter';
+import MapOutlinedIcon from '@mui/icons-material/MapOutlined';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 
 const categories = [
 	'Weight Loss', 'Strength Training', 'Yoga', 'Meditation', 'Boxing',
@@ -18,12 +21,22 @@ const locations = [
 	'Lebanon', 'Beirut', 'Tripoli', 'Tyre', 'Sidon', 'Jounieh'
 ];
 
+const getInitials = (name = '') => {
+	return name
+		.split(' ')
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((part) => part[0]?.toUpperCase() || '')
+		.join('') || 'T';
+};
+
 const TrainerList = () => {
 	const [trainers, setTrainers] = useState([]);
 	const [filtered, setFiltered] = useState([]);
 	const [searchName, setSearchName] = useState('');
 	const [searchCategory, setSearchCategory] = useState('');
 	const [searchLocation, setSearchLocation] = useState('');
+	const [mapOpen, setMapOpen] = useState(false);
 	const navigate = useNavigate();
 
 	useEffect(() => {
@@ -55,11 +68,6 @@ const TrainerList = () => {
 		}
 		setFiltered(result);
 	}, [searchName, searchLocation, searchCategory, trainers]);
-
-	// Mock rating function - replace with real data from your API
-	const getTrainerRating = (trainerId) => {
-		return 4.5 + (Math.random() * 0.5);
-	};
 
 	return (
 		<>
@@ -137,13 +145,56 @@ const TrainerList = () => {
 								   <MenuItem key={cat} value={cat}>{cat}</MenuItem>
 							   ))}
 						   </TextField>
+						   <Button
+							   variant="contained"
+							   startIcon={<MapOutlinedIcon />}
+							   onClick={() => setMapOpen(true)}
+							   sx={{
+								   minHeight: 40,
+								   px: 2.2,
+								   bgcolor: '#e53935',
+								   color: '#fff',
+								   fontWeight: 800,
+								   textTransform: 'none',
+								   borderRadius: 1.5,
+								   whiteSpace: 'nowrap',
+								   '&:hover': { bgcolor: '#c62828' }
+							   }}
+						   >
+							   View Map
+						   </Button>
 					   </Paper>
 				   </Container>
 			   </Box>
 			   <Container sx={{ mt: 2, mb: 4 }}>
-				   <Typography variant="body2" sx={{ mb: 4, color: '#666', fontWeight: 500 }}>
-					   Found {filtered.length} trainer{filtered.length !== 1 ? 's' : ''}
-				   </Typography>
+				   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }} justifyContent="space-between" sx={{ mb: 4 }}>
+					   <Box>
+						   <Typography variant="body2" sx={{ color: '#666', fontWeight: 700 }}>
+							   Found {filtered.length} trainer{filtered.length !== 1 ? 's' : ''}
+						   </Typography>
+						   <Typography variant="body2" sx={{ color: '#999', mt: 0.4 }}>
+							   Open the map to compare trainer locations nearby.
+						   </Typography>
+					   </Box>
+					   <Button
+						   variant="outlined"
+						   startIcon={<MapOutlinedIcon />}
+						   onClick={() => setMapOpen(true)}
+						   sx={{
+							   borderColor: '#ffc4c4',
+							   bgcolor: '#fff',
+							   color: '#c62828',
+							   fontWeight: 900,
+							   textTransform: 'none',
+							   borderRadius: 1.5,
+							   px: 2.4,
+							   minHeight: 44,
+							   '&:hover': { borderColor: '#e53935', bgcolor: '#fff5f5' }
+						   }}
+					   >
+						   View Map
+					   </Button>
+				   </Stack>
 				   <Grid container spacing={3}>
 				{filtered.map(trainer => (
 					<Grid item xs={12} sm={6} md={4} key={trainer._id}>
@@ -175,22 +226,40 @@ const TrainerList = () => {
 									position: 'relative'
 								}}
 							>
-								<Box
-									component="img"
-									src={trainer.profilePicture || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&h=300&fit=crop'}
-									alt={trainer.user.name}
-									sx={{
-										width: '100%',
-										height: '100%',
-										objectFit: 'cover',
-										objectPosition: 'center',
-										transition: 'transform 0.3s ease',
-										'&:hover': {
-											transform: 'scale(1.05)'
-										}
-									}}
-								/>
-							</Box>
+									{(trainer.profilePicture || trainer.user?.profilePicture) ? (
+										<Box
+											component="img"
+											src={trainer.profilePicture || trainer.user?.profilePicture}
+											alt={trainer.user?.name || 'Trainer'}
+											sx={{
+												width: '100%',
+												height: '100%',
+												objectFit: 'cover',
+												objectPosition: 'center',
+												transition: 'transform 0.3s ease',
+												'&:hover': {
+													transform: 'scale(1.05)'
+												}
+											}}
+										/>
+									) : (
+										<Box
+											sx={{
+												width: '100%',
+												height: '100%',
+												display: 'flex',
+												alignItems: 'center',
+												justifyContent: 'center',
+												background: 'linear-gradient(135deg, #f7f9fc, #eef3f8)',
+												color: '#8b97a4',
+												fontWeight: 900,
+												fontSize: '2rem',
+											}}
+										>
+											{getInitials(trainer.user?.name)}
+										</Box>
+									)}
+								</Box>
 							<CardContent sx={{ flexGrow: 1, textAlign: 'center', pb: 1.5, pt: 2.5 }}>
 								<Typography variant="h6" sx={{ fontWeight: 700, mb: 0.8, color: '#2a2a2a', fontSize: '1.1rem' }}>
 									{trainer.user.name}
@@ -198,13 +267,13 @@ const TrainerList = () => {
 								
 								<Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.8, mb: 1.2 }}>
 									<Rating 
-										value={getTrainerRating(trainer._id)} 
+										value={trainer.rating ? parseFloat(trainer.rating) : 0}
 										readOnly 
 										size="small"
 										sx={{ fontSize: '1rem' }}
 									/>
 									<Typography variant="caption" sx={{ color: '#999', fontWeight: 500 }}>
-										{getTrainerRating(trainer._id).toFixed(1)}
+										{trainer.rating ? parseFloat(trainer.rating).toFixed(1) : 'No ratings'}
 									</Typography>
 								</Box>
 
@@ -219,6 +288,30 @@ const TrainerList = () => {
 								</Typography>
 							</CardContent>
 							<CardActions sx={{ justifyContent: 'center', pt: 0, pb: 2 }}>
+								<Button
+									size="small"
+									variant="outlined"
+									startIcon={<OpenInNewIcon />}
+									sx={{
+										color: '#34404b',
+										borderColor: '#d7e0e8',
+										fontWeight: 800,
+										textTransform: 'none',
+										borderRadius: 1.8,
+										px: 2,
+										py: 1,
+										'&:hover': {
+											borderColor: '#e53935',
+											backgroundColor: '#fff5f5'
+										}
+									}}
+									onClick={e => {
+										e.stopPropagation();
+										window.open(getTrainerMapsUrl(trainer), '_blank', 'noopener,noreferrer');
+									}}
+								>
+									Map
+								</Button>
 								<Button
 									size="small"
 									variant="contained"
@@ -259,6 +352,7 @@ const TrainerList = () => {
 					   </Typography>
 				   )}
 		   </Container>
+		   <TrainerMapDialog open={mapOpen} onClose={() => setMapOpen(false)} trainers={filtered} />
 		   </>
 	   );
 };

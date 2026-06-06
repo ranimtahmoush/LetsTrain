@@ -25,26 +25,92 @@ import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined
 import GoogleIcon from '@mui/icons-material/Google';
 import { useAuth } from './AuthContext';
 
+// Email validation regex
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const Login = () => {
   const [form, setForm] = useState({ email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
+  const [verificationInfo, setVerificationInfo] = useState('');
+  const [resendingVerification, setResendingVerification] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
   const location = useLocation();
 
+  React.useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const verified = params.get('verified');
+    const verifyPending = params.get('verifyPending');
+    const reset = params.get('reset');
+    if (reset === '1') {
+      setVerificationInfo('Password reset successful. You can sign in now.');
+    } else if (verified === '1') {
+      setVerificationInfo('Your email has been verified. You can sign in now.');
+    } else if (verified === '0') {
+      setVerificationInfo('Verification link is invalid or expired. Please request a new one.');
+    } else if (verifyPending === '1') {
+      setVerificationInfo('Registration successful. Please check your email and verify your account before logging in.');
+    }
+  }, [location.search]);
+
+  const validateEmail = (email) => {
+    if (!email) {
+      setEmailError('Email is required');
+      return false;
+    }
+    if (!emailRegex.test(email)) {
+      setEmailError('Please enter a valid email');
+      return false;
+    }
+    setEmailError('');
+    return true;
+  };
+
   const onChange = e => {
     setForm({ ...form, [e.target.name]: e.target.value });
     setError('');
+    if (e.target.name === 'email') {
+      setEmailError('');
+    }
+  };
+
+  const onEmailBlur = e => {
+    validateEmail(e.target.value);
   };
 
   const onSubmit = async e => {
     e.preventDefault();
     setError('');
+    
+    // Validate email before submission
+    if (!validateEmail(form.email)) {
+      return;
+    }
+
     try {
-      const res = await axios.post('http://localhost:5000/api/auth/login', form);
+      const res = await axios.post('http://localhost:5000/api/auth/login', {
+        ...form,
+        role: 'client',
+      });
       login(res.data.token);
+      
+      // Decode token to get user info
+      try {
+        const decoded = JSON.parse(atob(res.data.token.split('.')[1]));
+        const isAdmin = decoded.user.isAdmin;
+        
+        // Redirect admin users to admin dashboard
+        if (isAdmin) {
+          navigate('/admin', { replace: true });
+          return;
+        }
+      } catch (err) {
+        console.error('Error decoding token:', err);
+      }
+      
       // Check for returnUrl in query params
       const params = new URLSearchParams(location.search);
       const returnUrl = params.get('returnUrl');
@@ -55,6 +121,20 @@ const Login = () => {
       }
     } catch (err) {
       setError(err.response?.data?.msg || 'Login failed');
+    }
+  };
+
+  const resendVerification = async () => {
+    if (!validateEmail(form.email)) return;
+    try {
+      setResendingVerification(true);
+      setError('');
+      const res = await axios.post('http://localhost:5000/api/auth/resend-verification', { email: form.email });
+      setVerificationInfo(res.data?.msg || 'Verification email sent.');
+    } catch (err) {
+      setError(err.response?.data?.msg || 'Could not resend verification email.');
+    } finally {
+      setResendingVerification(false);
     }
   };
 
@@ -103,6 +183,13 @@ const Login = () => {
                 </Typography>
               </Box>
             )}
+            {verificationInfo && (
+              <Box sx={{ mt: 2, p: 1.5, backgroundColor: '#e8f5e9', borderRadius: '8px', border: '1px solid #81c784' }}>
+                <Typography sx={{ color: '#1b5e20', fontSize: '0.9rem', fontWeight: 500 }}>
+                  {verificationInfo}
+                </Typography>
+              </Box>
+            )}
 
             <Box component="form" onSubmit={onSubmit} sx={{ mt: 3 }}>
               <TextField
@@ -115,6 +202,9 @@ const Login = () => {
                 autoComplete="email"
                 autoFocus
                 onChange={onChange}
+                onBlur={onEmailBlur}
+                error={!!emailError}
+                helperText={emailError}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
@@ -162,7 +252,7 @@ const Login = () => {
                 <Button
                   type="button"
                   component={Link}
-                  to="/forgot-password"
+                  to="/forgot-password?role=client"
                   sx={{
                     color: '#d32f2f',
                     fontWeight: 600,
@@ -196,6 +286,16 @@ const Login = () => {
                 }}
               >
                 Sign In
+              </Button>
+              <Button
+                type="button"
+                fullWidth
+                variant="text"
+                onClick={resendVerification}
+                disabled={resendingVerification}
+                sx={{ mb: 1.5, color: '#e53935', fontWeight: 700, textTransform: 'none' }}
+              >
+                {resendingVerification ? 'Sending verification...' : 'Resend verification email'}
               </Button>
 
               <Box sx={{ my: 2 }}>

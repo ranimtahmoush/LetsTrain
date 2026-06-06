@@ -10,14 +10,14 @@ import {
   Button,
   Chip,
   Box,
-  Avatar,
   Dialog,
   DialogTitle,
   DialogContent,
   DialogActions,
   Alert,
   AppBar,
-  Toolbar
+  Toolbar,
+  Snackbar
 } from '@mui/material';
 import { AccessTime, LocationOn, Person, AttachMoney } from '@mui/icons-material';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -28,6 +28,7 @@ const ClassesList = () => {
   const [selectedClass, setSelectedClass] = useState(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState({ open: false, severity: 'success', message: '' });
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -52,25 +53,19 @@ const ClassesList = () => {
       });
       await fetchClasses(); // Refresh the list
       setOpenDialog(false);
-      alert('Successfully joined the class!');
+      setNotice({
+        open: true,
+        severity: 'success',
+        message: `You're booked for ${selectedClass?.title || 'this class'}. You can view it in My Bookings.`,
+      });
     } catch (err) {
-      alert(err.response?.data?.msg || 'Error joining class');
+      setNotice({
+        open: true,
+        severity: 'error',
+        message: err.response?.data?.msg || 'We could not book this class. Please try again.',
+      });
     }
     setLoading(false);
-  };
-
-  const getCategoryColor = (category) => {
-    const colors = {
-      'Yoga': 'success',
-      'Pilates': 'primary',
-      'HIIT': 'error',
-      'Strength Training': 'warning',
-      'Cardio': 'secondary',
-      'Dance': 'info',
-      'Meditation': 'success',
-      'Other': 'default'
-    };
-    return colors[category] || 'default';
   };
 
   const formatDate = (date) => {
@@ -91,90 +86,199 @@ const ClassesList = () => {
 
   return (
     <Box sx={{ mb: 4 }}>
-      <AppBar position="static" sx={{ mb: 4 }}>
+      <AppBar position="static" sx={{ mb: 4, backgroundColor: '#e53935' }}>
         <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>Group Classes</Typography>
-          <Button color="inherit" onClick={() => navigate('/client-dashboard')}>
+          <Typography variant="h6" sx={{ flexGrow: 1, color: '#fff', fontWeight: 'bold' }}>Available Group Classes</Typography>
+          <Button sx={{ color: '#fff' }} onClick={() => navigate('/client-dashboard')}>
             Back to Dashboard
           </Button>
-          <Button color="inherit" onClick={handleLogout} startIcon={<LogoutIcon />}>
+          <Button sx={{ color: '#fff' }} onClick={handleLogout} startIcon={<LogoutIcon />}>
             Logout
           </Button>
         </Toolbar>
       </AppBar>
 
       <Container maxWidth="lg">
-        <Typography variant="h4" sx={{ mb: 3, fontWeight: 'bold', textAlign: 'center' }}>
-          Available Group Classes
-        </Typography>
+        <Box sx={{ mb: 4, textAlign: 'center' }}>
+          <Typography variant="h3" sx={{ fontWeight: 800, mb: 1, color: '#e53935' }}>
+            Join a Group Class
+          </Typography>
+          <Typography variant="body1" sx={{ color: '#666', fontSize: '1.1rem' }}>
+            Explore {classes.length} amazing fitness classes near you
+          </Typography>
+        </Box>
+
+        {classes.length === 0 && (
+          <Typography variant="h6" sx={{ textAlign: 'center', mt: 4, color: 'textSecondary' }}>
+            No classes available at the moment
+          </Typography>
+        )}
 
         <Grid container spacing={3}>
           {classes.map((classItem) => (
             <Grid item xs={12} sm={6} md={4} key={classItem._id}>
-              <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <CardContent sx={{ flexGrow: 1 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <Avatar sx={{ mr: 2, bgcolor: 'primary.main' }}>
-                      {classItem.trainer?.name?.charAt(0) || 'T'}
-                    </Avatar>
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
-                        {classItem.title}
-                      </Typography>
-                      <Typography variant="body2" color="textSecondary">
-                        by {classItem.trainer?.name || 'Trainer'}
-                      </Typography>
-                    </Box>
-                  </Box>
+              <Card sx={{
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                transition: 'all 0.3s ease',
+                border: '2px solid #f0f0f0',
+                borderRadius: 3,
+                overflow: 'hidden',
+                '&:hover': {
+                  transform: 'translateY(-8px)',
+                  boxShadow: '0 12px 24px rgba(229, 57, 53, 0.15)',
+                  borderColor: '#e53935'
+                }
+              }}>
+                {/* Class Image */}
+                <Box sx={{
+                  width: '100%',
+                  height: 200,
+                  backgroundColor: '#f0f0f0',
+                  overflow: 'hidden',
+                  position: 'relative'
+                }}>
+                  <Box
+                    component="img"
+                    src={classItem.classImage || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=500&h=300&fit=crop'}
+                    alt={classItem.title}
+                    sx={{
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      objectPosition: 'center',
+                      transition: 'transform 0.3s ease',
+                      '&:hover': {
+                        transform: 'scale(1.08)'
+                      }
+                    }}
+                  />
+                </Box>
 
+                {/* Header with Category */}
+                <Box sx={{
+                  background: 'linear-gradient(135deg, #e53935 0%, #c62828 100%)',
+                  color: '#fff',
+                  p: 2.5,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start'
+                }}>
+                  <Box>
+                    <Typography variant="h6" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+                      {classItem.title}
+                    </Typography>
+                    <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                      by {classItem.trainer?.name || 'Trainer'}
+                    </Typography>
+                  </Box>
                   <Chip
                     label={classItem.category}
-                    color={getCategoryColor(classItem.category)}
-                    size="small"
-                    sx={{ mb: 2 }}
+                    sx={{
+                      backgroundColor: 'rgba(255,255,255,0.3)',
+                      color: '#fff',
+                      fontWeight: 'bold',
+                      height: 28
+                    }}
                   />
+                </Box>
 
-                  <Typography variant="body2" sx={{ mb: 1 }}>
-                    <AccessTime sx={{ mr: 0.5, fontSize: 16 }} />
-                    {formatDate(classItem.date)} ({classItem.duration} min)
-                  </Typography>
+                {/* Content */}
+                <CardContent sx={{ flexGrow: 1, pt: 2.5 }}>
+                  {/* Date & Time */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5, color: '#e53935' }}>
+                    <AccessTime sx={{ mr: 1, fontSize: 20 }} />
+                    <Typography variant="body2">
+                      <strong>{formatDate(classItem.date)}</strong>
+                    </Typography>
+                  </Box>
 
-                  <Typography variant="body2" sx={{ mb: 1 }}>
-                    <LocationOn sx={{ mr: 0.5, fontSize: 16 }} />
-                    {classItem.location}
-                  </Typography>
+                  {/* Duration */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5, color: '#666' }}>
+                    <Box sx={{ mr: 1, fontSize: 20 }}>⏱️</Box>
+                    <Typography variant="body2">
+                      {classItem.duration} minutes
+                    </Typography>
+                  </Box>
 
-                  <Typography variant="body2" sx={{ mb: 1 }}>
-                    <Person sx={{ mr: 0.5, fontSize: 16 }} />
-                    {classItem.currentParticipants}/{classItem.maxParticipants} participants
-                  </Typography>
+                  {/* Location */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5, color: '#666' }}>
+                    <LocationOn sx={{ mr: 1, fontSize: 20 }} />
+                    <Typography variant="body2">
+                      {classItem.location}
+                    </Typography>
+                  </Box>
 
-                  <Typography variant="body2" sx={{ mb: 2 }}>
-                    <AttachMoney sx={{ mr: 0.5, fontSize: 16 }} />
-                    ${classItem.price}
-                  </Typography>
+                  {/* Participants */}
+                  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, color: '#666' }}>
+                    <Person sx={{ mr: 1, fontSize: 20 }} />
+                    <Typography variant="body2">
+                      <strong>{classItem.currentParticipants}/{classItem.maxParticipants}</strong> participants
+                    </Typography>
+                  </Box>
 
-                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                    <Chip label={classItem.level} size="small" variant="outlined" />
+                  {/* Price */}
+                  <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    mb: 2.5,
+                    backgroundColor: '#ffeaea',
+                    p: 1.5,
+                    borderRadius: 2,
+                    color: '#e53935'
+                  }}>
+                    <AttachMoney sx={{ mr: 0.5, fontSize: 24, fontWeight: 'bold' }} />
+                    <Typography variant="h6" sx={{ fontWeight: 'bold' }}>
+                      {classItem.price}
+                    </Typography>
+                    <Typography variant="body2" sx={{ ml: 'auto' }}>
+                      per person
+                    </Typography>
+                  </Box>
+
+                  {/* Tags */}
+                  <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
+                    <Chip
+                      label={classItem.level}
+                      size="small"
+                      variant="outlined"
+                      sx={{ borderColor: '#e53935', color: '#e53935', fontWeight: 'bold' }}
+                    />
                     {classItem.equipment && (
-                      <Chip label={`Equipment: ${classItem.equipment}`} size="small" variant="outlined" />
+                      <Chip
+                        label={`🛠️ ${classItem.equipment}`}
+                        size="small"
+                        variant="outlined"
+                        sx={{ borderColor: '#999', color: '#666' }}
+                      />
                     )}
                   </Box>
 
-                  <Typography variant="body2" sx={{ mt: 2, color: 'textSecondary' }}>
+                  {/* Description */}
+                  <Typography variant="body2" sx={{ color: '#666', lineHeight: 1.5, mb: 1 }}>
                     {classItem.description}
                   </Typography>
                 </CardContent>
 
-                <CardActions>
+                {/* Footer Button */}
+                <CardActions sx={{ p: 2, borderTop: '1px solid #f0f0f0' }}>
                   <Button
                     size="small"
-                    variant="outlined"
+                    variant="contained"
                     onClick={() => {
                       setSelectedClass(classItem);
                       setOpenDialog(true);
                     }}
                     fullWidth
+                    sx={{
+                      background: '#e53935',
+                      color: '#fff',
+                      fontWeight: 'bold',
+                      '&:hover': {
+                        background: '#c62828'
+                      }
+                    }}
                   >
                     View Details & Join
                   </Button>
@@ -184,86 +288,106 @@ const ClassesList = () => {
           ))}
         </Grid>
 
-        {classes.length === 0 && (
-          <Typography variant="h6" sx={{ textAlign: 'center', mt: 4, color: 'textSecondary' }}>
-            No classes available at the moment
-          </Typography>
-        )}
-
         {/* Class Details Dialog */}
         <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
-          <DialogTitle>
+          <DialogTitle sx={{ background: '#e53935', color: '#fff', fontWeight: 'bold', fontSize: 18 }}>
             {selectedClass?.title}
           </DialogTitle>
-          <DialogContent>
+          <DialogContent sx={{ pt: 3 }}>
             {selectedClass && (
               <Box>
-                <Typography variant="h6" sx={{ mb: 2 }}>
-                  Instructor: {selectedClass.trainer?.name}
-                </Typography>
+                <Box sx={{ mb: 2.5, pb: 2.5, borderBottom: '2px solid #e53935' }}>
+                  <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Instructor</Typography>
+                  <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#e53935' }}>
+                    {selectedClass.trainer?.name}
+                  </Typography>
+                </Box>
 
-                <Typography variant="body1" sx={{ mb: 2 }}>
+                <Typography variant="body1" sx={{ mb: 2.5, lineHeight: 1.6 }}>
                   {selectedClass.description}
                 </Typography>
 
-                <Grid container spacing={2} sx={{ mb: 2 }}>
+                <Grid container spacing={2} sx={{ mb: 2.5 }}>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Category</Typography>
-                    <Typography variant="body1">{selectedClass.category}</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Category</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>{selectedClass.category}</Typography>
                   </Grid>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Level</Typography>
-                    <Typography variant="body1">{selectedClass.level}</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Level</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>{selectedClass.level}</Typography>
                   </Grid>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Date & Time</Typography>
-                    <Typography variant="body1">{formatDate(selectedClass.date)}</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Date & Time</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>{formatDate(selectedClass.date)}</Typography>
                   </Grid>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Duration</Typography>
-                    <Typography variant="body1">{selectedClass.duration} minutes</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Duration</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>{selectedClass.duration} min</Typography>
                   </Grid>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Location</Typography>
-                    <Typography variant="body1">{selectedClass.location}</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Location</Typography>
+                    <Typography variant="body1" sx={{ fontWeight: 'bold' }}>{selectedClass.location}</Typography>
                   </Grid>
                   <Grid item xs={6}>
-                    <Typography variant="body2" color="textSecondary">Price</Typography>
-                    <Typography variant="body1">${selectedClass.price}</Typography>
+                    <Typography variant="body2" sx={{ color: '#999', mb: 0.5 }}>Price</Typography>
+                    <Typography variant="h6" sx={{ fontWeight: 'bold', color: '#e53935' }}>${selectedClass.price}</Typography>
                   </Grid>
                 </Grid>
 
-                <Typography variant="body2" sx={{ mb: 2 }}>
-                  <strong>Participants:</strong> {selectedClass.currentParticipants}/{selectedClass.maxParticipants}
-                </Typography>
+                <Box sx={{ backgroundColor: '#f0f0f0', p: 1.5, borderRadius: 1, mb: 2 }}>
+                  <Typography variant="body2">
+                    <strong>Participants:</strong> {selectedClass.currentParticipants}/{selectedClass.maxParticipants}
+                  </Typography>
+                </Box>
 
                 {selectedClass.equipment && (
-                  <Typography variant="body2" sx={{ mb: 2 }}>
-                    <strong>Equipment needed:</strong> {selectedClass.equipment}
-                  </Typography>
+                  <Box sx={{ backgroundColor: '#ffeaea', p: 1.5, borderRadius: 1, mb: 2 }}>
+                    <Typography variant="body2">
+                      <strong>Equipment needed:</strong> {selectedClass.equipment}
+                    </Typography>
+                  </Box>
                 )}
 
                 {selectedClass.currentParticipants >= selectedClass.maxParticipants && (
                   <Alert severity="warning" sx={{ mb: 2 }}>
-                    This class is full!
+                    This class is full! You can join the waitlist.
                   </Alert>
                 )}
               </Box>
             )}
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setOpenDialog(false)}>Close</Button>
+          <DialogActions sx={{ p: 2, borderTop: '1px solid #f0f0f0' }}>
+            <Button onClick={() => setOpenDialog(false)} sx={{ color: '#666' }}>Close</Button>
             {selectedClass && selectedClass.currentParticipants < selectedClass.maxParticipants && (
               <Button
                 onClick={() => handleJoinClass(selectedClass._id)}
                 variant="contained"
                 disabled={loading}
+                sx={{
+                  background: '#e53935',
+                  color: '#fff',
+                  '&:hover': { background: '#c62828' }
+                }}
               >
                 {loading ? 'Joining...' : 'Join Class'}
               </Button>
             )}
           </DialogActions>
         </Dialog>
+        <Snackbar
+          open={notice.open}
+          autoHideDuration={4500}
+          onClose={() => setNotice((prev) => ({ ...prev, open: false }))}
+          anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+        >
+          <Alert
+            severity={notice.severity}
+            onClose={() => setNotice((prev) => ({ ...prev, open: false }))}
+            sx={{ width: '100%', boxShadow: '0 12px 30px rgba(23, 33, 43, 0.16)' }}
+          >
+            {notice.message}
+          </Alert>
+        </Snackbar>
       </Container>
     </Box>
   );
